@@ -29,6 +29,6 @@ builder 的 commit 與宣告不同時，Workshop 提示作者但仍照常匯出�
 
 ## Compliance
 
-- `tests/unit/decks-store.test.ts` 透過 Deck 檔驗證：宣告在讀入與 Workshop 存檔後逐字保留、存檔不會補上宣告、從 Deck Template 建立的 Deck 沒有宣告、形狀錯誤的宣告在讀入時以 `Invalid deck` 錯誤拒絕。
+- `tests/unit/decks-store.test.ts` 透過 Deck 檔驗證：宣告在讀入與 Workshop 存檔後逐字保留、存檔不會補上宣告、從 Deck Template 建立的 Deck 沒有宣告、形狀錯誤或含未知鍵的宣告在讀入時以 `Invalid deck` 錯誤拒絕。
 - `tests/unit/builder-commit.test.ts` 驗證比對規則：沒有宣告不提示、相同為一致、不同或執行中 commit 帶 `-dirty` 為不一致；並以暫存 git repo 驗證執行中 commit 的讀取：未追蹤檔案不算 `-dirty`、追蹤檔案有變更才算、builder 目錄不是 checkout 頂層或不在 checkout 內時為 `unknown`，以及每次轉換頁面都重新讀取 commit。`tests/e2e/builder-commit.spec.ts` 以宣告不可能 commit 的 Deck 驗證 Stage 提示、匯出完成且摘要含提示，以及沒有宣告的 Deck 不提示。
 - Deck Template 的根欄位政策以型別要求每個根欄位都有一條政策；新增根欄位卻漏寫政策時 `pnpm typecheck` 失敗。

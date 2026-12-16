@@ -461,6 +461,12 @@ describe("decks-store", () => {
       { commit: 123 },
       "Invalid deck: builder.commit must be a string",
     ],
+    // 不認得的鍵若默默丟掉，存檔就會刪掉作者寫的內容
+    [
+      "carrying an unknown key",
+      { commit: "0123456789abcdef0123456789abcdef01234567", branch: "main" },
+      "Invalid deck: builder has unknown field branch",
+    ],
   ])("rejects a Deck file whose builder is %s", (_case, builder, message) => {
     const tempDir = mkdtempSync(join(tmpdir(), "builder-commit-"))
 

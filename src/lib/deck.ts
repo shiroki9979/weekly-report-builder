@@ -1483,6 +1483,11 @@ function parseBuilder(value: unknown): DeckBuilder | undefined {
   if (!isRecord(value)) {
     throw new Error("Invalid deck: builder must be an object")
   }
+  // 存檔只寫回 commit，其他鍵若放行就會被默默刪掉，所以讀入時直接拒絕
+  const unknownField = Object.keys(value).find((key) => key !== "commit")
+  if (unknownField !== undefined) {
+    throw new Error(`Invalid deck: builder has unknown field ${unknownField}`)
+  }
   return { commit: readNonEmptyString(value.commit, "builder.commit") }
 }
 
