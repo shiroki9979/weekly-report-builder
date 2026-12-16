@@ -39,7 +39,7 @@ decks/<id>/<htmlFile>
 
 ### Builder Commit
 
-`builder.commit` 記錄作者宣告這份 Deck 製作並驗證時的 builder commit，寫完整 SHA（[#109](https://github.com/shiroki9979/weekly-report-builder/issues/109)）。由作者或作者的腳本寫入；builder 讀入、存檔時原樣保留，沒有宣告的 Deck 存檔後也不會多出這個欄位，匯出不寫 Deck 檔。`builder` 不是物件，或 `commit` 缺漏、為空、不是字串時拒絕整份 Deck。從 Deck Template 建立的新 Deck（含 Weekly Series）不帶入 `builder`。決策脈絡見 [ADR-0003](../adr/0003-author-declares-builder-commit.md)。
+`builder.commit` 記錄作者宣告這份 Deck 製作並驗證時的 builder commit，寫完整 SHA（[#109](https://github.com/shiroki9979/weekly-report-builder/issues/109)）。由作者或作者的腳本寫入；builder 讀入、存檔時原樣保留，沒有宣告的 Deck 存檔後也不會多出這個欄位，匯出不寫 Deck 檔。`builder` 不是物件、含有 `commit` 以外的鍵，或 `commit` 缺漏、為空、不是字串時拒絕整份 Deck。從 Deck Template 建立的新 Deck（含 Weekly Series）不帶入 `builder`。決策脈絡見 [ADR-0003](../adr/0003-author-declares-builder-commit.md)。
 
 ```json
 {

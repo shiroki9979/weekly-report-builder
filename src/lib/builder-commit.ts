@@ -5,8 +5,14 @@ export type BuilderCommitCheck =
 
 const DIRTY_SUFFIX = "-dirty"
 
-// 執行中的 builder commit 由 vite / vitest 設定在建置時注入
-export const RUNNING_BUILDER_COMMIT: string = __BUILDER_COMMIT__
+// 執行中的 builder commit 由 scripts/builder-commit.ts 的 vite plugin 寫進 index.html
+export function runningBuilderCommit(): string {
+  return (
+    document
+      .querySelector<HTMLMetaElement>('meta[name="builder-commit"]')
+      ?.getAttribute("content") ?? "unknown"
+  )
+}
 
 export function compareBuilderCommit(
   declared: string | undefined,
@@ -26,7 +32,7 @@ export function compareBuilderCommit(
 export function builderCommitNotice(
   declared: string | undefined
 ): string | null {
-  const check = compareBuilderCommit(declared, RUNNING_BUILDER_COMMIT)
+  const check = compareBuilderCommit(declared, runningBuilderCommit())
   if (check.kind !== "mismatch") {
     return null
   }
