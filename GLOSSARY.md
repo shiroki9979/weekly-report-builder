@@ -2,7 +2,7 @@
 
 Created: 2026-09-09
 
-Last updated: 2026-11-23
+Last updated: 2026-12-16
 
 Weekly Report Builder is an authoring workspace for composing Decks of Pages, reviewing them on a presentation Stage, and exporting them for a shared deck. The weekly report is one workflow on top of it (see [ADR-0001](docs/adr/0001-decouple-weekly-report-from-slide-core.md)).
 
@@ -35,6 +35,10 @@ _Avoid_: Clone, copy
 **Demo Deck Set**:
 The fictional, public Decks shipped with the repo that seed a new local authoring store and show every Structured Layout and HTML Page under every Deck Theme. Each is named for its Deck Theme and can serve as a Deck Template.
 _Avoid_: Sample decks, fixtures, examples
+
+**Builder Commit**:
+The builder commit a Deck declares it was authored and verified against. The author writes it; the builder only reads and compares it.
+_Avoid_: export version, generator
 
 ## Page layouts
 

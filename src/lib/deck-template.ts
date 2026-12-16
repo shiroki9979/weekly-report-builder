@@ -12,6 +12,7 @@ import {
 import {
   editorialFrameTemplateChrome,
   pageTemplateChrome,
+  type EveryField,
 } from "./page-chrome.ts"
 import { templatePageNumberOverride } from "./stage-page-context.ts"
 import { blankCommitment } from "./next-actions-editor.ts"
@@ -152,16 +153,42 @@ function clearPageContent(page: Page): PageContent {
   })
 }
 
+type DeckRootFields = Omit<Deck, "pages">
+
+// 每個 Deck 根欄位都得寫出 Deck Template 政策（值可為 undefined = 不帶入新 Deck），新增根欄位時漏寫即編譯失敗
+function deckTemplateRoot(
+  template: Deck,
+  options: { period?: DeckPeriod }
+): EveryField<DeckRootFields> {
+  return {
+    // 期間由呼叫端依用途決定
+    period: options.period,
+    // Deck Theme 與 Deck Title 屬於 Deck 的身分，沿用範本
+    theme: template.theme,
+    title: template.title,
+    // Editorial 頁碼回到預設顯示，不沿用範本的開關，否則從隱藏頁碼的範本建立會改變既有輸出
+    showPageNumbers: undefined,
+    // Builder Commit 是作者對「這份」Deck 的驗證宣告，新 Deck 尚未驗證過，不能繼承
+    builder: undefined,
+  }
+}
+
+// undefined 的欄位不留 key，與 parseDeck 讀回的形狀一致
+function withoutAbsentFields(
+  fields: EveryField<DeckRootFields>
+): DeckRootFields {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined)
+  )
+}
+
 // 保留版型、頁序與結構，清空作者文字；期間由呼叫端依用途決定（週報流程給週一到週五，其他 Deck 可不給）
 export function createDeckFromTemplate(
   template: Deck,
   options: { period?: DeckPeriod } = {}
 ): Deck {
-  // Editorial 頁碼回到預設顯示，不沿用範本的開關，否則從隱藏頁碼的範本建立會改變既有輸出
   return {
-    ...(options.period ? { period: options.period } : {}),
-    ...(template.theme !== undefined ? { theme: template.theme } : {}),
-    ...(template.title !== undefined ? { title: template.title } : {}),
+    ...withoutAbsentFields(deckTemplateRoot(template, options)),
     pages: template.pages.map(clearPage),
   }
 }

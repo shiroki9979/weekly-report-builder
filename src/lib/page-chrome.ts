@@ -15,7 +15,7 @@ type EditorialFrameChromeFields = PageChromeFields & EditorialPageChrome
 type ChromeCarrier = PageChromeFields & { id: string; layout: string }
 
 // 每個 chrome 欄位都得出現（值可為 undefined）：新增 chrome 欄位時漏寫它的 Deck Template 政策即編譯失敗
-type EveryField<T> = { [F in keyof Required<T>]: T[F] }
+export type EveryField<T> = { [F in keyof Required<T>]: T[F] }
 
 // 頁碼覆寫的政策屬於 stage-page-context（候選 4），由呼叫端算好傳入，這裡不 import 它以免繞回 deck.ts
 export type DelegatedTemplateChrome = { showPageNumber: boolean | undefined }

@@ -1,0 +1,33 @@
+# ADR-0003：Deck 由作者宣告驗證時的 builder commit，builder 只讀取與比對
+
+> - Related: [ADR-0002](0002-deck-theme.md)
+
+## Plain Language Summary
+
+在其他 repo 用腳本產生的 Deck（一份投影片檔），匯出成 PNG 時用的是當下機器上的 builder 版本，日後要重出同一批圖，無從得知當初是哪個版本產生的。因此決定讓 Deck 檔記錄作者當初製作並驗證時的 builder commit，由作者或作者的腳本寫入，builder 只讀取、保留並和自己的 commit 比對，存檔與匯出都不寫它。版本不一致時只提示、不阻擋匯出。代價是沒有宣告的 Deck 得不到任何版本資訊，宣告是否正確也全靠作者維護。
+
+## Decision
+
+[Builder Commit](../../GLOSSARY.md#decks) 是 [Deck](../../GLOSSARY.md#decks) 根層級的選填欄位，記錄作者宣告「這份 Deck 是對哪個 builder commit 製作並驗證過的」。builder 讀入時驗證形狀、存檔時原樣保留、沒有宣告時也不補上；從 [Deck Template](../../GLOSSARY.md#decks) 建立的新 Deck 不帶入它，因為新 Deck 尚未被任何 builder 驗證過。欄位格式與 Deck Template 政策見 [Deck JSON 格式](../reference/deck-json-format.md#builder-commit)。
+
+欄位的意思是「驗證於」，不是「最後存檔於」或「匯出於」：只有作者確認過輸出的那一刻才知道哪個 commit 是對的，builder 在存檔或匯出時寫入自己的 commit，會把未經驗證的版本記成已驗證。匯出也不能改寫 Deck 檔，否則每次匯出都會在作者的 repo 留下差異。
+
+builder 的 commit 與宣告不同時，Workshop 提示作者但仍照常匯出（[#110](https://github.com/shiroki9979/weekly-report-builder/issues/110)）。升級 builder 不應讓既有 Deck 無法匯出；作者看到提示後，可以更新宣告，或切回宣告的 commit 重出。
+
+## Considered Options
+
+- **存檔時寫入 builder 自己的 commit**：不需作者維護，但欄位就變成「最後存檔於」，在 Workshop 改一個標題就會蓋掉作者驗證過的版本。
+- **匯出時寫入**：同樣記到未經驗證的版本，且匯出會修改作者 repo 裡的 Deck 檔。
+- **用 builder 的套件版本號**：版本號不會每次變更都更新，無法精確切回當時的程式碼；完整 commit SHA 可以直接 checkout。
+- **版本不一致時阻擋匯出**：能防止誤用，但每次升級 builder 都會讓所有既有 Deck 卡住，作者只能回頭改宣告。
+
+## Consequences
+
+- 字型不屬於這個欄位。Chromium 與 renderer 由 builder 的 lockfile 鎖定，字型由 Deck 自己的 CSS 帶入；三者加上 Builder Commit 才足以重建相同輸出。
+- 欄位用物件而不是單一字串，保留日後加入其他 builder 端事實的空間，不必改 schema。
+- Weekly Series 的 Deck 目前都沒有宣告，行為不變。
+
+## Compliance
+
+- `tests/unit/decks-store.test.ts` 透過 Deck 檔驗證：宣告在讀入與 Workshop 存檔後逐字保留、存檔不會補上宣告、從 Deck Template 建立的 Deck 沒有宣告、形狀錯誤的宣告在讀入時以 `Invalid deck` 錯誤拒絕。
+- Deck Template 的根欄位政策以型別要求每個根欄位都有一條政策；新增根欄位卻漏寫政策時 `pnpm typecheck` 失敗。
