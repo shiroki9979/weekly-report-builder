@@ -12,6 +12,7 @@ import { exportPage } from "@/lib/export-page-gate"
 import { formatExportIssues } from "@/lib/export-readiness"
 import { summarizeExportResult, type ExportResult } from "@/lib/export-result"
 import type { Page } from "@/lib/deck"
+import { builderCommitNotice } from "@/lib/builder-commit"
 import { exportVisiblePages } from "@/lib/deck-export"
 
 type UseStageExportOptions = {
@@ -118,7 +119,11 @@ export function useStageExport({ operationSnapshot }: UseStageExportOptions) {
         if (!isActive(operation)) {
           return { kind: "disposed" }
         }
-        setLastResult({ kind: "batch", data: result })
+        setLastResult({
+          kind: "batch",
+          data: result,
+          builderNotice: builderCommitNotice(deck.builder?.commit),
+        })
       } finally {
         finish(operation)
       }
