@@ -12,7 +12,7 @@
 
 欄位的意思是「驗證於」，不是「最後存檔於」或「匯出於」：只有作者確認過輸出的那一刻才知道哪個 commit 是對的，builder 在存檔或匯出時寫入自己的 commit，會把未經驗證的版本記成已驗證。匯出也不能改寫 Deck 檔，否則每次匯出都會在作者的 repo 留下差異。
 
-builder 的 commit 與宣告不同時，Workshop 提示作者但仍照常匯出（[#110](https://github.com/shiroki9979/weekly-report-builder/issues/110)）。升級 builder 不應讓既有 Deck 無法匯出；作者看到提示後，可以更新宣告，或切回宣告的 commit 重出。
+builder 的 commit 與宣告不同時，Workshop 提示作者但仍照常匯出（[#110](https://github.com/shiroki9979/weekly-report-builder/issues/110)）：Stage 上方顯示一則同時列出宣告與執行中 commit 的提示（位於 Stage 外，不會被截進 PNG），批次匯出摘要也附上同一句；Export Readiness 不受影響。builder 的 commit 在建置時注入（dev server 啟動或 `pnpm build` 當下），工作樹有未提交變更時帶 `-dirty` 後綴，這種 builder 對任何宣告都算不一致，因為它不對應任何可 checkout 的 commit。升級 builder 不應讓既有 Deck 無法匯出；作者看到提示後，可以更新宣告，或切回宣告的 commit 重出。
 
 ## Considered Options
 
@@ -30,4 +30,5 @@ builder 的 commit 與宣告不同時，Workshop 提示作者但仍照常匯出�
 ## Compliance
 
 - `tests/unit/decks-store.test.ts` 透過 Deck 檔驗證：宣告在讀入與 Workshop 存檔後逐字保留、存檔不會補上宣告、從 Deck Template 建立的 Deck 沒有宣告、形狀錯誤的宣告在讀入時以 `Invalid deck` 錯誤拒絕。
+- `tests/unit/builder-commit.test.ts` 驗證比對規則：沒有宣告不提示、相同為一致、不同或執行中 commit 帶 `-dirty` 為不一致。`tests/e2e/builder-commit.spec.ts` 以宣告不可能 commit 的 Deck 驗證 Stage 提示、匯出完成且摘要含提示，以及沒有宣告的 Deck 不提示。
 - Deck Template 的根欄位政策以型別要求每個根欄位都有一條政策；新增根欄位卻漏寫政策時 `pnpm typecheck` 失敗。
