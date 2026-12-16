@@ -17,6 +17,7 @@ import {
   DeckAlreadyExistsError,
 } from "./server/decks-store.ts"
 import { isPathInside } from "./server/path-containment.ts"
+import { builderCommitPlugin } from "./scripts/builder-commit.ts"
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const decksDir = path.resolve(
@@ -248,7 +249,12 @@ function decksStaticPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), decksStaticPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    decksStaticPlugin(),
+    builderCommitPlugin(rootDir),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(rootDir, "./src"),

@@ -23,6 +23,7 @@ import type {
   SessionLoadStatus,
   SessionOperationSnapshot,
 } from "@/lib/editing-session"
+import { builderCommitNotice } from "@/lib/builder-commit"
 import { errorMessage } from "@/lib/error-message"
 import {
   CAPTURE_STAGE_SIZE_LABEL,
@@ -57,6 +58,8 @@ export function WorkshopPreview({
     selectedPage,
     deck
   )
+  // 放在 Stage 外，才不會被截圖帶進匯出的 PNG
+  const builderNotice = builderCommitNotice(deck?.builder?.commit)
   const stage = (
     <PreviewStage
       stageRef={stageRef}
@@ -73,6 +76,11 @@ export function WorkshopPreview({
         operationSnapshot={operationSnapshot}
         disabled={loading || !deck}
       />
+      {builderNotice ? (
+        <p className="mb-3 text-xs text-muted-foreground" role="status">
+          {builderNotice}
+        </p>
+      ) : null}
       {previewNotice ? (
         <p className="mb-3 text-xs text-muted-foreground" role="status">
           {previewNotice}

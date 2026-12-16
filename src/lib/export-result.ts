@@ -1,7 +1,7 @@
 import { formatBatchExportResult, type BatchExportResult } from "./deck-export"
 
 export type ExportResult =
-  | { kind: "batch"; data: BatchExportResult }
+  | { kind: "batch"; data: BatchExportResult; builderNotice: string | null }
   | { kind: "copy"; deckId: string; pageId: string; error: string | null }
 
 export type ExportResultSummary = { message: string; isError: boolean }
@@ -14,7 +14,9 @@ export function summarizeExportResult(
   }
   if (result.kind === "batch") {
     return {
-      message: formatBatchExportResult(result.data),
+      message: [formatBatchExportResult(result.data), result.builderNotice]
+        .filter(Boolean)
+        .join(" "),
       isError: result.data.stopReason !== null,
     }
   }
