@@ -1,7 +1,7 @@
 # Deck JSON 格式
 
 建立日期：2026-08-31  
-最後更新：2026-11-23
+最後更新：2026-12-16
 
 ---
 
@@ -21,6 +21,7 @@ decks/<id>/<htmlFile>
 
 | 欄位              | 型別                                     | 必填 | 說明                                                                                           |
 | ----------------- | ---------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| `builder`         | `object`                                 | 否   | Builder Commit `{ commit }`，`commit` 為非空字串（完整 commit SHA）；見下方〈Builder Commit〉  |
 | `theme`           | `"default" \| "observatory" \| "ledger"` | 否   | Deck Theme；未提供時呈現 `default`，其他值拒絕整份 Deck                                        |
 | `title`           | `string`                                 | 否   | Deck Title；去除前後空白，空白標題視為未提供，顯示於 Editorial Frame 與 HTML Page 頁尾         |
 | `period`          | `object`                                 | 否   | 期間 `{ start, end }`，兩者皆為非空字串；週次為週一到週五。未提供時 Editorial Frame 不顯示期間 |
@@ -36,9 +37,20 @@ decks/<id>/<htmlFile>
 }
 ```
 
+### Builder Commit
+
+`builder.commit` 記錄作者宣告這份 Deck 製作並驗證時的 builder commit，寫完整 SHA（[#109](https://github.com/shiroki9979/weekly-report-builder/issues/109)）。由作者或作者的腳本寫入；builder 讀入、存檔時原樣保留，沒有宣告的 Deck 存檔後也不會多出這個欄位，匯出不寫 Deck 檔。`builder` 不是物件，或 `commit` 缺漏、為空、不是字串時拒絕整份 Deck。從 Deck Template 建立的新 Deck（含 Weekly Series）不帶入 `builder`。決策脈絡見 [ADR-0003](../adr/0003-author-declares-builder-commit.md)。
+
+```json
+{
+  "builder": { "commit": "0123456789abcdef0123456789abcdef01234567" },
+  "pages": []
+}
+```
+
 ### Deck Theme 與 Deck Title
 
-Workshop 的 Theme 與 Deck Title 控制項修改目前的 Editing Session。Save 保留原有表示：省略的 `theme` 不會補成 `default`，明確寫入的 `default` 仍保留。Deck Template 與 Weekly Series 均沿用主題與 Deck Title；單頁 `title` 仍是投影片主標，與 Deck Title 分開。
+Workshop 的 Theme 與 Deck Title 控制項修改目前的 Editing Session。Save 保留原有表示：省略的 `theme` 不會補成 `default`，明確寫入的 `default` 仍保留。Deck Template 與 Weekly Series 均沿用主題與 Deck Title，不沿用 `showPageNumbers` 與 `builder`；單頁 `title` 仍是投影片主標，與 Deck Title 分開。
 
 `default` 保留既有藍色與版面留白。`observatory` 使用 Instrument Sans 與 IBM Plex Mono 的自架拉丁字型；CJK 依序使用系統 Noto Sans TC、PingFang TC、Microsoft JhengHei。`ledger`（2026-11-20，[#66](https://github.com/shiroki9979/weekly-report-builder/issues/66)）沿用 `default` 的色彩、字型與構圖，只換較深的 `--line`、`--accent-wash`、配合底色壓暗的 `--ok-ink`，並讓 eyebrow、Frame Label、workstream、status、頁尾與 Boundary Note 改用 IBM Plex Mono；Frame Label 維持 ISO 日期。PNG 嵌入該頁用到的拉丁字型，CJK 字形仍隨機器而異。`ledger` 的 `--mute` 維持 `#5c5c5c`（白底 6.7:1），不用 Evidence Ledger 原稿的 `#7a7a7a`（只有 4.3:1）；`--ok-ink` 壓暗為 `#1c704b`，因為 `#1f7a52` 在較深的 `--accent-wash` 上只有 4.25:1，Overview lead 的正向 Status Signal 會低於 4.5:1；`--ok*` 與 `--warn*` 不併入單一訊號藍，三種 Status Signal tone 才分得開。
 
