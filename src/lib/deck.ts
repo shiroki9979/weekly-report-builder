@@ -318,7 +318,11 @@ export function isDeckTheme(value: unknown): value is DeckTheme {
   return (DECK_THEMES as readonly unknown[]).includes(value)
 }
 
+// 作者宣告這份 Deck 是對哪個 builder commit 製作並驗證的；builder 只讀取、比對，不寫入
+export type DeckBuilder = { commit: string }
+
 export type Deck = {
+  builder?: DeckBuilder
   theme?: DeckTheme
   title?: string
   period?: DeckPeriod
@@ -1462,13 +1466,24 @@ export function parseDeck(value: unknown): Deck {
       ? undefined
       : readString(value.title, "title").trim()
 
+  const builder = parseBuilder(value.builder)
+
   return {
+    ...(builder ? { builder } : {}),
     ...(theme !== undefined ? { theme } : {}),
     ...(title ? { title } : {}),
     ...(period ? { period } : {}),
     ...(showPageNumbers !== undefined ? { showPageNumbers } : {}),
     pages: parsedPages,
   }
+}
+
+function parseBuilder(value: unknown): DeckBuilder | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) {
+    throw new Error("Invalid deck: builder must be an object")
+  }
+  return { commit: readNonEmptyString(value.commit, "builder.commit") }
 }
 
 // 舊格式把期間放在頂層 start／end；讀入時轉成 period，存檔後只留新格式

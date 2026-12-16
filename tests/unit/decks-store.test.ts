@@ -358,6 +358,129 @@ describe("decks-store", () => {
     }
   })
 
+  // Builder Commit 由作者宣告，builder 只讀不寫：讀入再存檔要逐字留下，Workshop 編輯也不能動它
+  it("keeps a declared Builder Commit through read and Workshop save", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "builder-commit-"))
+    const commit = "0123456789abcdef0123456789abcdef01234567"
+    const raw =
+      JSON.stringify(
+        {
+          builder: { commit },
+          title: "Interview slides",
+          pages: [
+            { id: "p01", layout: "html", title: "Intro", htmlFile: "p01.html" },
+          ],
+        },
+        null,
+        2
+      ) + "\n"
+
+    try {
+      writeFileSync(join(tempDir, "interview.json"), raw)
+
+      writeDeckFile(tempDir, "interview", readDeckFile(tempDir, "interview"))
+      expect(readFileSync(join(tempDir, "interview.json"), "utf-8")).toBe(raw)
+
+      const edited = setPageTitle(
+        readDeckFile(tempDir, "interview"),
+        0,
+        "Opening"
+      )
+      writeDeckFile(tempDir, "interview", edited)
+      const saved = JSON.parse(
+        readFileSync(join(tempDir, "interview.json"), "utf-8")
+      )
+      expect(saved.builder).toEqual({ commit })
+      expect(saved.pages[0].title).toBe("Opening")
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  it("never adds a Builder Commit when saving a Deck that has none", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "builder-commit-"))
+    const deck = parseDeck({
+      pages: [
+        { id: "p01", layout: "html", title: "Map", htmlFile: "map.html" },
+      ],
+    })
+
+    try {
+      writeDeckFile(tempDir, "plain", deck)
+      writeDeckFile(tempDir, "plain", readDeckFile(tempDir, "plain"))
+
+      const saved = JSON.parse(
+        readFileSync(join(tempDir, "plain.json"), "utf-8")
+      )
+      expect(saved).not.toHaveProperty("builder")
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  // 新 Deck 尚未對任何 builder 驗證過，不能繼承範本的宣告
+  it("creates a Deck from a template without the template's Builder Commit", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "builder-commit-"))
+    const template = parseDeck({
+      builder: { commit: "0123456789abcdef0123456789abcdef01234567" },
+      pages: [
+        { id: "p01", layout: "html", title: "Map", htmlFile: "map.html" },
+      ],
+    })
+
+    try {
+      writeDeckFile(tempDir, "q3-roadmap", template)
+      mkdirSync(join(tempDir, "q3-roadmap"))
+      writeFileSync(join(tempDir, "q3-roadmap", "map.html"), "<p>map</p>")
+
+      createDeckFromTemplateFile(tempDir, {
+        templateId: "q3-roadmap",
+        deckId: "q4-roadmap",
+      })
+
+      const saved = JSON.parse(
+        readFileSync(join(tempDir, "q4-roadmap.json"), "utf-8")
+      )
+      expect(saved).not.toHaveProperty("builder")
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  it.each([
+    ["a string", "abc123", "Invalid deck: builder must be an object"],
+    ["null", null, "Invalid deck: builder must be an object"],
+    ["missing commit", {}, "Invalid deck: builder.commit must be a string"],
+    [
+      "empty commit",
+      { commit: "" },
+      "Invalid deck: builder.commit must be a non-empty string",
+    ],
+    [
+      "numeric commit",
+      { commit: 123 },
+      "Invalid deck: builder.commit must be a string",
+    ],
+  ])("rejects a Deck file whose builder is %s", (_case, builder, message) => {
+    const tempDir = mkdtempSync(join(tmpdir(), "builder-commit-"))
+
+    try {
+      writeFileSync(
+        join(tempDir, "broken.json"),
+        JSON.stringify({
+          builder,
+          pages: [
+            { id: "p01", layout: "html", title: "Map", htmlFile: "map.html" },
+          ],
+        })
+      )
+
+      expect(() => readDeckFile(tempDir, "broken")).toThrow(message)
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
   it("rejects a week that is not a Monday before creating anything", () => {
     const tempDir = mkdtempSync(join(tmpdir(), "weekly-report-builder-"))
     const previous = parseDeck(
