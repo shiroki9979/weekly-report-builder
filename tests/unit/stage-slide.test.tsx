@@ -1,25 +1,28 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+import type { StagePageContext } from "@/lib/stage-page-context"
 import { StageSlide } from "@/components/stage/stage-slide"
 import {
-  parseWeekDocument,
-  type HtmlWeekPage,
-  type TwoColumnWeekPage,
-  type WeeklyOverviewPage,
+  parseDeck,
+  type HtmlPage,
+  type TwoColumnPage,
+  type OverviewPage,
   type EvidenceDecisionPage,
   type NextActionsPage,
-} from "@/lib/week-document"
+} from "@/lib/deck"
 
-const weekContext = {
-  weekLabel: "2026-08-24 — 2026-08-28",
-  pageLabel: "1 / 1",
-  showPageNumber: true,
+const weekContext: StagePageContext = {
+  theme: "default",
+  documentId: "2026-08-24",
+  frameLabel: "2026-08-24 — 2026-08-28",
+  hidden: false,
+  footer: { position: { index: 1, total: 1 } },
 }
 
 describe("StageSlide", () => {
   it("renders two-column layout slide with stage context", () => {
-    const page: TwoColumnWeekPage = {
+    const page: TwoColumnPage = {
       id: "p01",
       layout: "two-column",
       title: "Slide Title",
@@ -43,30 +46,67 @@ describe("StageSlide", () => {
     expect(screen.getByText("Heading 1")).toBeInTheDocument()
   })
 
-  it("renders html layout slide in capture mode from the week label monday", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+  it("loads an HTML Page from the document id, not the displayed week label", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true,
       text: async () => "<div>Custom Content</div>",
     } as Response)
 
-    const page: HtmlWeekPage = {
+    const page: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "HTML Slide",
       htmlFile: "p03.html",
     }
 
-    render(<StageSlide page={page} context={weekContext} isCapture />)
+    render(
+      <StageSlide
+        page={page}
+        context={{
+          ...weekContext,
+          theme: "default",
+          documentId: "2026-08-31",
+          frameLabel: "Label that is not an id",
+        }}
+        isCapture
+      />
+    )
 
     await waitFor(() => {
       const captureEl = screen.getByTestId("html-slide-capture")
       expect(captureEl).toHaveAttribute("data-status", "ready")
       expect(captureEl).toHaveTextContent("Custom Content")
     })
+    expect(String(fetch.mock.calls[0][0])).toContain(
+      "/decks/2026-08-31/p03.html"
+    )
+  })
+
+  it("omits the period line from the editorial frame when the deck has none", () => {
+    const page = parseDeck({
+      pages: [
+        {
+          id: "p01",
+          layout: "next-actions",
+          title: "Next",
+          commitments: [
+            { title: "A", outcome: "a", checkpoint: "Mon" },
+            { title: "B", outcome: "b", checkpoint: "Tue" },
+          ],
+        },
+      ],
+    }).pages[0]
+
+    const { container } = render(
+      <StageSlide page={page} context={{ ...weekContext, frameLabel: null }} />
+    )
+
+    expect(container.querySelector(".editorial-period")).toBeNull()
+    expect(screen.getByText("1 / 1")).toBeInTheDocument()
   })
 
   it("shows Hidden on hidden pages", () => {
-    const page: TwoColumnWeekPage = {
+    const page: TwoColumnPage = {
       id: "p02",
       layout: "two-column",
       title: "Hidden slide",
@@ -86,17 +126,21 @@ describe("StageSlide", () => {
     render(
       <StageSlide
         page={page}
-        context={{ ...weekContext, pageLabel: "Hidden" }}
+        context={{
+          ...weekContext,
+          hidden: true,
+          footer: { position: null },
+        }}
       />
     )
 
     expect(screen.getByRole("status")).toHaveTextContent("Hidden")
   })
 
-  it("renders weekly-overview with the editorial frame context", () => {
-    const page: WeeklyOverviewPage = {
+  it("renders overview with the editorial frame context", () => {
+    const page: OverviewPage = {
       id: "p01",
-      layout: "weekly-overview",
+      layout: "overview",
       title: "Delivery recovered, and the week closed with two durable gains.",
       lead: {
         workstream: "Delivery",
@@ -118,7 +162,7 @@ describe("StageSlide", () => {
 
     render(<StageSlide page={page} context={weekContext} />)
 
-    expect(screen.getByText("Weekly Overview")).toBeInTheDocument()
+    expect(screen.getByText("Overview")).toBeInTheDocument()
     expect(
       screen.getByRole("heading", {
         level: 1,
@@ -230,16 +274,15 @@ describe("StageSlide", () => {
   })
 
   it("warns for an unknown layout without rendering it as a two-column slide", () => {
-    const week = parseWeekDocument({
-      start: "2026-08-24",
-      end: "2026-08-28",
+    const week = parseDeck({
+      period: { start: "2026-08-24", end: "2026-08-28" },
       pages: [{ id: "p04", layout: "future-layout", title: "Future Slide" }],
     })
 
     render(
       <StageSlide
         page={week.pages[0]}
-        context={{ ...weekContext, pageLabel: "" }}
+        context={{ ...weekContext, footer: null }}
       />
     )
 
@@ -248,10 +291,10 @@ describe("StageSlide", () => {
     )
   })
 
-  it("hides page number on editorial layout when showPageNumber is false", () => {
-    const page: WeeklyOverviewPage = {
+  it("hides page number on editorial layout when the footer has no Page Position", () => {
+    const page: OverviewPage = {
       id: "p01",
-      layout: "weekly-overview",
+      layout: "overview",
       title: "Title",
       lead: {
         workstream: "Work",
@@ -274,63 +317,77 @@ describe("StageSlide", () => {
     render(
       <StageSlide
         page={page}
-        context={{ ...weekContext, showPageNumber: false }}
+        context={{ ...weekContext, footer: { position: null } }}
       />
     )
 
     expect(screen.queryByText("1 / 1")).not.toBeInTheDocument()
   })
 
-  it("renders page number on html layout when showPageNumber is true", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+  // 畫不畫、放什麼由 createStagePageContext 決定（見 stage-page-context.test），這裡只驗 Stage 照著畫
+  it("draws the HTML Page footer it is given, the same as an Editorial Frame page, in preview and capture", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       text: async () => "<div>Custom Content</div>",
     } as Response)
-
-    const page: HtmlWeekPage = {
+    const htmlPage: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "HTML Slide",
       htmlFile: "p03.html",
     }
-
-    render(
-      <StageSlide
-        page={page}
-        context={{ ...weekContext, showPageNumber: true }}
-      />
-    )
-
-    expect(screen.getByText("1 / 1").closest("footer")).toHaveClass(
-      "stage-page-number"
-    )
-  })
-
-  it("hides page number on html layout when showPageNumber is false", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: true,
-      text: async () => "<div>Custom Content</div>",
-    } as Response)
-
-    const page: HtmlWeekPage = {
-      id: "p03",
-      layout: "html",
-      title: "HTML Slide",
-      htmlFile: "p03.html",
+    const editorial = parseDeck({
+      pages: [
+        {
+          id: "p01",
+          layout: "next-actions",
+          title: "Next",
+          commitments: [
+            { title: "A", outcome: "a", checkpoint: "Mon" },
+            { title: "B", outcome: "b", checkpoint: "Tue" },
+          ],
+        },
+      ],
+    }).pages[0]
+    const context: StagePageContext = {
+      ...weekContext,
+      footer: {
+        deckTitle: "Harbor Forecast",
+        position: { index: 3, total: 9 },
+      },
     }
 
-    render(
-      <StageSlide
-        page={page}
-        context={{ ...weekContext, showPageNumber: false }}
-      />
+    const { container: editorialHost } = render(
+      <StageSlide page={editorial} context={context} />
+    )
+    const { container: preview } = render(
+      <StageSlide page={htmlPage} context={context} />
+    )
+    const { container: capture } = render(
+      <StageSlide page={htmlPage} context={context} isCapture />
     )
 
-    expect(screen.queryByText("1 / 1")).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByTestId("html-slide-shadow")).toHaveAttribute(
+        "data-status",
+        "ready"
+      )
+      expect(screen.getByTestId("html-slide-capture")).toHaveAttribute(
+        "data-status",
+        "ready"
+      )
+    })
+    const footer = preview.querySelector("footer")
+    expect(footer).toHaveTextContent("Harbor Forecast")
+    expect(footer).toHaveTextContent("3 / 9")
+    expect(footer?.outerHTML).toBe(
+      editorialHost.querySelector("footer")?.outerHTML
+    )
+    expect(capture.querySelector("footer")?.outerHTML).toBe(footer?.outerHTML)
   })
 
-  it("does not render a page number on two-column layout", () => {
-    const page: TwoColumnWeekPage = {
+  it("renders the page number on two-column layout only when the context shows it", () => {
+    const page: TwoColumnPage = {
       id: "p01",
       layout: "two-column",
       title: "Slide Title",
@@ -347,13 +404,17 @@ describe("StageSlide", () => {
       },
     }
 
-    render(
+    const { rerender } = render(
+      <StageSlide page={page} context={weekContext} />
+    )
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("1 / 1")
+
+    rerender(
       <StageSlide
         page={page}
-        context={{ ...weekContext, showPageNumber: true }}
+        context={{ ...weekContext, footer: { position: null } }}
       />
     )
-
     expect(screen.queryByText("1 / 1")).not.toBeInTheDocument()
   })
 })

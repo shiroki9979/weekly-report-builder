@@ -23,6 +23,7 @@ import type {
   SessionLoadStatus,
   SessionOperationSnapshot,
 } from "@/lib/editing-session"
+import { builderCommitNotice } from "@/lib/builder-commit"
 import { errorMessage } from "@/lib/error-message"
 import {
   CAPTURE_STAGE_SIZE_LABEL,
@@ -30,10 +31,11 @@ import {
   type OverflowMeasurement,
 } from "@/lib/overflow-measurement"
 import { createStagePageContext } from "@/lib/stage-page-context"
-import type { WeekDocument, WeekPage } from "@/lib/week-document"
+import type { Deck, Page } from "@/lib/deck"
 
 type WorkshopPreviewProps = {
-  week: WeekDocument | null
+  documentId: string
+  deck: Deck | null
   selectedPageIndex: number
   onSelectPage: (index: number) => void
   loadStatus: SessionLoadStatus
@@ -41,25 +43,29 @@ type WorkshopPreviewProps = {
 }
 
 export function WorkshopPreview({
-  week,
+  documentId,
+  deck,
   selectedPageIndex,
   onSelectPage,
   loadStatus,
   operationSnapshot,
 }: WorkshopPreviewProps) {
   const loading = loadStatus.kind === "loading"
-  const selectedPage = week?.pages[selectedPageIndex] ?? null
+  const selectedPage = deck?.pages[selectedPageIndex] ?? null
   const stageRef = useRef<HTMLDivElement>(null)
   const previewNotice = usePreviewMeasurementNotice(
     stageRef,
     selectedPage,
-    week
+    deck
   )
+  // 放在 Stage 外，才不會被截圖帶進匯出的 PNG
+  const builderNotice = builderCommitNotice(deck?.builder?.commit)
   const stage = (
     <PreviewStage
       stageRef={stageRef}
       loadStatus={loadStatus}
-      week={week}
+      documentId={documentId}
+      deck={deck}
       selectedPage={selectedPage}
     />
   )
@@ -68,21 +74,26 @@ export function WorkshopPreview({
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden p-4">
       <PreviewToolbar
         operationSnapshot={operationSnapshot}
-        disabled={loading || !week}
+        disabled={loading || !deck}
       />
+      {builderNotice ? (
+        <p className="mb-3 text-xs text-muted-foreground" role="status">
+          {builderNotice}
+        </p>
+      ) : null}
       {previewNotice ? (
         <p className="mb-3 text-xs text-muted-foreground" role="status">
           {previewNotice}
         </p>
       ) : null}
-      {week ? (
+      {deck ? (
         <StageWithSpeakerNotes stage={stage} notes={selectedPage?.notes} />
       ) : (
         <div className="min-h-0 flex-1">{stage}</div>
       )}
-      {week ? (
+      {deck ? (
         <PageNavigator
-          pages={week.pages}
+          pages={deck.pages}
           selectedPageIndex={selectedPageIndex}
           onSelect={onSelectPage}
           disabled={loading}
@@ -95,8 +106,8 @@ export function WorkshopPreview({
 // 預覽框依剩餘空間縮放，可能比 capture stage 擠；只提示，實際匯出仍以 capture stage 量測為準
 function usePreviewMeasurementNotice(
   stageRef: RefObject<HTMLDivElement | null>,
-  selectedPage: WeekPage | null,
-  week: WeekDocument | null
+  selectedPage: Page | null,
+  deck: Deck | null
 ): string | null {
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -124,7 +135,7 @@ function usePreviewMeasurementNotice(
     return () => {
       cancelled = true
     }
-  }, [stageRef, selectedPage, week])
+  }, [stageRef, selectedPage, deck])
 
   return notice
 }
@@ -179,22 +190,28 @@ function PreviewToolbar({
 function PreviewStage({
   stageRef,
   loadStatus,
-  week,
+  documentId,
+  deck,
   selectedPage,
 }: {
   stageRef: RefObject<HTMLDivElement | null>
   loadStatus: SessionLoadStatus
-  week: WeekDocument | null
-  selectedPage: WeekPage | null
+  documentId: string
+  deck: Deck | null
+  selectedPage: Page | null
 }) {
   const loading = loadStatus.kind === "loading"
+  const context =
+    deck && selectedPage
+      ? createStagePageContext(documentId, deck, selectedPage.id)
+      : null
   return (
     <div className="relative h-full min-h-0 min-w-0 overflow-hidden">
       <div className="stage-preview-slot absolute inset-0 flex items-center justify-center">
         <div className="stage-preview-fit">
-          <StageFrame ref={stageRef}>
+          <StageFrame ref={stageRef} theme={context?.theme}>
             {loading ? (
-              <div className="stage-placeholder">Loading week…</div>
+              <div className="stage-placeholder">Loading deck…</div>
             ) : null}
             {!loading && loadStatus.kind === "empty" ? (
               <div className="stage-placeholder" role="status">
@@ -206,11 +223,8 @@ function PreviewStage({
                 {loadStatus.message}
               </div>
             ) : null}
-            {!loading && selectedPage && week ? (
-              <StageSlide
-                page={selectedPage}
-                context={createStagePageContext(week, selectedPage.id)}
-              />
+            {!loading && selectedPage && context ? (
+              <StageSlide page={selectedPage} context={context} />
             ) : null}
           </StageFrame>
         </div>
@@ -227,10 +241,29 @@ function StageWithSpeakerNotes({
   notes: string | undefined
 }) {
   const notesPanel = useCollapsiblePanel()
+  const [notesLayout, setNotesLayout] = useState<{
+    position: "bottom" | "right"
+    defaultSize: string
+  }>({ position: "bottom", defaultSize: "12rem" })
+  const onRight = notesLayout.position === "right"
+
+  const togglePosition = () => {
+    const position = onRight ? "bottom" : "right"
+    setNotesLayout({
+      position,
+      defaultSize: notesPanel.collapsed
+        ? "2.75rem"
+        : position === "right"
+          ? "20rem"
+          : "12rem",
+    })
+  }
 
   return (
     <ResizablePanelGroup
-      orientation="vertical"
+      // 換方向時重新套用尺寸，避免沿用另一軸的比例而意外展開已收合的面板。
+      key={notesLayout.position}
+      orientation={onRight ? "horizontal" : "vertical"}
       className="h-auto min-h-0 flex-1"
       id="preview-speaker-notes"
     >
@@ -243,8 +276,9 @@ function StageWithSpeakerNotes({
         panelRef={notesPanel.panelRef}
         collapsible
         collapsedSize="2.75rem"
-        defaultSize="12rem"
-        minSize="2.75rem"
+        defaultSize={notesLayout.defaultSize}
+        // 展開下限需高於收合高度，縮放時的百分比捨入誤差才會被吸附回收合尺寸。
+        minSize={onRight ? "12rem" : "6rem"}
         groupResizeBehavior="preserve-pixel-size"
         onResize={notesPanel.syncCollapsed}
       >
@@ -252,6 +286,8 @@ function StageWithSpeakerNotes({
           notes={notes}
           expanded={!notesPanel.collapsed}
           onToggle={notesPanel.toggle}
+          position={notesLayout.position}
+          onTogglePosition={togglePosition}
         />
       </ResizablePanel>
     </ResizablePanelGroup>

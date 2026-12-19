@@ -6,8 +6,17 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ContentReadinessSummary } from "@/components/workshop/content-readiness-summary"
 import { PageNumberSelect } from "@/components/workshop/page-number-select"
+import { isEditorialFramePage, type EditorialFramePage } from "@/lib/deck"
 import type { ExportIssue } from "@/lib/export-readiness"
-import { setPageHidden, setPageNotes, setPageTitle } from "@/lib/week-editor"
+import { defaultEyebrow } from "@/lib/page-chrome"
+import { hasPageNumberSlot } from "@/lib/stage-page-context"
+import {
+  setPageBoundary,
+  setPageEyebrow,
+  setPageHidden,
+  setPageNotes,
+  setPageTitle,
+} from "@/lib/deck-editor"
 import type { PageEditorProps } from "@/components/workshop/page-editor-props"
 
 type EditorialPageEditorChromeProps = PageEditorProps & {
@@ -16,9 +25,9 @@ type EditorialPageEditorChromeProps = PageEditorProps & {
   children: ReactNode
 }
 
-/** Editorial Layout Family 共用 Title／notes／Hide，避免各 form 各寫一份 chrome */
+/** Editorial Frame 頁面與 Cover 共用 Title／notes／Hide，避免各 form 各寫一份 chrome */
 export function EditorialPageEditorChrome({
-  week,
+  deck,
   pageIndex,
   page,
   onChange,
@@ -41,38 +50,52 @@ export function EditorialPageEditorChrome({
             value={page.title}
             aria-invalid={invalidPaths.has("title") || undefined}
             onChange={(event) =>
-              onChange((currentWeek) =>
-                setPageTitle(currentWeek, pageIndex, event.target.value)
+              onChange((currentDeck) =>
+                setPageTitle(currentDeck, pageIndex, event.target.value)
               )
             }
           />
         </div>
+        {/* Eyebrow 在版型欄位之上、Boundary Note 在其下，對應 Stage 由上而下的順序，
+            兩者夾著 children 無法併成同一個條件區塊 */}
+        {isEditorialFramePage(page) ? (
+          <EyebrowField page={page} pageIndex={pageIndex} onChange={onChange} />
+        ) : null}
         {children}
+        {isEditorialFramePage(page) ? (
+          <BoundaryNoteField
+            page={page}
+            pageIndex={pageIndex}
+            onChange={onChange}
+          />
+        ) : null}
         <div className="space-y-2">
           <Label htmlFor="speaker-notes">Speaker notes</Label>
           <Textarea
             id="speaker-notes"
             value={page.notes ?? ""}
             onChange={(event) =>
-              onChange((currentWeek) =>
-                setPageNotes(currentWeek, pageIndex, event.target.value)
+              onChange((currentDeck) =>
+                setPageNotes(currentDeck, pageIndex, event.target.value)
               )
             }
           />
         </div>
-        <PageNumberSelect
-          week={week}
-          pageIndex={pageIndex}
-          disabled={readOnly}
-          onChange={onChange}
-        />
+        {hasPageNumberSlot(page) ? (
+          <PageNumberSelect
+            deck={deck}
+            pageIndex={pageIndex}
+            disabled={readOnly}
+            onChange={onChange}
+          />
+        ) : null}
         <div className="flex items-center gap-2">
           <Checkbox
             id="page-hidden"
             checked={page.hidden ?? false}
             onCheckedChange={(checked) =>
-              onChange((currentWeek) =>
-                setPageHidden(currentWeek, pageIndex, checked === true)
+              onChange((currentDeck) =>
+                setPageHidden(currentDeck, pageIndex, checked === true)
               )
             }
           />
@@ -81,4 +104,57 @@ export function EditorialPageEditorChrome({
       </fieldset>
     </form>
   )
+}
+
+type EditorialFrameFieldProps = Pick<
+  PageEditorProps<EditorialFramePage>,
+  "page" | "pageIndex" | "onChange"
+>
+
+function EyebrowField({ page, pageIndex, onChange }: EditorialFrameFieldProps) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="page-eyebrow">Eyebrow</Label>
+      <Input
+        id="page-eyebrow"
+        value={page.eyebrow ?? ""}
+        placeholder={eyebrowPlaceholder(page)}
+        onChange={(event) =>
+          onChange((currentDeck) =>
+            setPageEyebrow(currentDeck, pageIndex, event.target.value)
+          )
+        }
+      />
+    </div>
+  )
+}
+
+function BoundaryNoteField({
+  page,
+  pageIndex,
+  onChange,
+}: EditorialFrameFieldProps) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="page-boundary">Boundary Note</Label>
+      <Textarea
+        id="page-boundary"
+        value={page.boundary ?? ""}
+        placeholder="Scope, verification, or limit"
+        onChange={(event) =>
+          onChange((currentDeck) =>
+            setPageBoundary(currentDeck, pageIndex, event.target.value)
+          )
+        }
+      />
+    </div>
+  )
+}
+
+// 與 Stage 共用同一份預設詞，留空時 placeholder 就是 Stage 會顯示的詞；
+// Two-column 沒有預設詞，改提示留空是合法狀態
+const NO_DEFAULT_EYEBROW_HINT = "Optional; no default eyebrow"
+
+function eyebrowPlaceholder(page: EditorialFramePage): string {
+  return defaultEyebrow(page.layout) || NO_DEFAULT_EYEBROW_HINT
 }

@@ -3,7 +3,7 @@
 本專案技術文件依 [Diátaxis](https://diataxis.fr/) 分為四象限，各象限僅服務單一閱讀目的，彼此以連結交叉引用，避免混雜教學、操作、規格與架構論述。
 
 建立日期：2026-08-31  
-最後更新：2026-09-28
+最後更新：2026-11-22
 
 ## Tutorials（入門教學）
 
@@ -17,51 +17,52 @@
 
 假設已會基本操作，針對特定任務給步驟。
 
-| 文件                                                           | 說明                               |
-| -------------------------------------------------------------- | ---------------------------------- |
-| [建立新週次](how-to/create-new-week.md)                        | 自上一週 clone 結構並建立新檔      |
-| [編輯並儲存週次](how-to/edit-and-save-a-week.md)               | 修改頁面內容並寫回 JSON            |
-| [新增、刪除與重排頁面](how-to/add-delete-reorder-pages.md)     | Workshop 頁面生命週期操作          |
-| [匯出 PNG 至團隊簡報](how-to/export-slides-to-team-deck.md)    | 批次下載或複製到剪貼簿             |
-| [隱藏不需匯出的頁面](how-to/hide-pages-from-export.md)         | 保留編輯但略過 PNG 匯出            |
-| [Author Editorial Layouts](how-to/author-editorial-layouts.md) | 新增與編輯 Editorial Layout Family |
+| 文件                                                           | 說明                                                  |
+| -------------------------------------------------------------- | ----------------------------------------------------- |
+| [建立新週次](how-to/create-new-week.md)                        | 自上一週 clone 結構並建立新檔                         |
+| [編輯並儲存 Deck](how-to/edit-and-save-a-deck.md)              | 修改頁面內容並寫回 JSON                               |
+| [新增、刪除與重排頁面](how-to/add-delete-reorder-pages.md)     | Workshop 頁面生命週期操作                             |
+| [匯出 PNG 至團隊簡報](how-to/export-slides-to-team-deck.md)    | 批次下載或複製到剪貼簿                                |
+| [隱藏不需匯出的頁面](how-to/hide-pages-from-export.md)         | 保留編輯但略過 PNG 匯出                               |
+| [Author Editorial Layouts](how-to/author-editorial-layouts.md) | 主題、四個 Observatory 版型與 Editorial Layout Family |
 
 ## Reference（規格手冊）
 
 客觀描述格式、API 與指令，不含操作步驟。
 
-| 文件                                            | 說明                         |
-| ----------------------------------------------- | ---------------------------- |
-| [週次 JSON 格式](reference/week-json-format.md) | `weeks/YYYY-MM-DD.json` 結構 |
-| [開發伺服器 API](reference/dev-server-api.md)   | `GET/PUT/POST /api/weeks`    |
-| [pnpm 指令](reference/npm-scripts.md)           | 建置、測試、lint             |
+| 文件                                            | 說明                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------ |
+| [Deck JSON 格式](reference/deck-json-format.md) | `decks/<id>.json` 結構                                             |
+| [開發伺服器 API](reference/dev-server-api.md)   | `GET/PUT/POST /api/decks`                                          |
+| [pnpm 指令](reference/npm-scripts.md)           | 建置、測試、lint                                                   |
+| [HTML Page](reference/html-page.md)             | `layout: "html"` 路徑、消毒、掛載、頁尾安全區與片段撰寫契約        |
+| [Export gate](reference/export-gate.md)         | Export Readiness 規則、reason codes、overflow 量測、失敗與逾時政策 |
 
 ## Explanation（架構闡述）
 
 說明設計取捨與系統邊界，不含逐步操作。
 
-| 文件                                                                  | 說明                                                 |
-| --------------------------------------------------------------------- | ---------------------------------------------------- |
-| [工坊架構](explanation/workshop-architecture.md)                      | 工坊殼 vs 16:9 stage、資料流                         |
-| [Layout 家族原型](explanation/layout-prototype.md)                    | 歷史 800 × 450 驗證與 production adoption 指標       |
-| [Slide 設計研究](explanation/slide-design-research.md)                | 口頭報告與自行閱讀的設計原則、來源與 layout 評估依據 |
-| [Trend / Rows 原型決策](explanation/trend-target-layout-prototype.md) | 四視圖 A/D 決策、封存來源與生產驗證紀錄              |
-| [架構加深候選](explanation/architecture-deepening-candidates.md)      | 2026-09-27 審查找出的 module 加深候選與證據          |
+| 文件                                                                  | 說明                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [工坊架構](explanation/workshop-architecture.md)                      | 工坊殼 vs 16:9 stage、資料流                                              |
+| [Layout 家族原型](explanation/layout-prototype.md)                    | 歷史 800 × 450 驗證與 production adoption 指標                            |
+| [Slide 設計研究](explanation/slide-design-research.md)                | 口頭報告與自行閱讀的設計原則、來源與 layout 評估依據                      |
+| [Trend / Rows 原型決策](explanation/trend-target-layout-prototype.md) | 四視圖 A/D 決策、封存來源與生產驗證紀錄                                   |
+| [架構加深候選](explanation/architecture-deepening-candidates.md)      | 歷次審查（2026-09-27 起）的 module 加深候選、證據與追蹤 issue             |
+| [Stage 設計哲學](explanation/stage-design-philosophy.md)              | Editorial Observatory：Deck Theme、layout 與 Stage Element 的上游美學依據 |
+| [Stage 主題原型](explanation/stage-theme-prototype.md)                | 三變體驗證與採用 Observatory 的決定                                       |
 
-## Specs（已落地）
+## Decisions（ADR）
 
-已實作、仍供維護與驗收參照的規格。
+已定案、之後的變更需先回來檢視的架構決策。
 
-| 文件                                                                                | 說明                                                                                                      |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [HTML 全幅頁](specs/html-page-layout.md)                                            | `layout: "html"` 16:9 逃生口                                                                              |
-| [HTML Page export failure policy](specs/html-page-error-png.md)                     | HTML 載入／截圖失敗政策與共用 Export gate                                                                 |
-| [Editorial Layout Family production adoption](specs/editorial-layout-family.md)     | Editorial Layout Family 的 production 規格                                                                |
-| [Trend & Target and Next Actions Rows](specs/trend-target-and-next-actions-rows.md) | 生產版型、觀測狀態與週次沿用規格（[#42](https://github.com/shiroki9979/weekly-report-builder/issues/42)） |
+| 文件                                                                                     | 說明                                                                                                                        |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [ADR-0001 週報流程與 slide 核心解耦](adr/0001-decouple-weekly-report-from-slide-core.md) | 改稱 Deck、`decks/` 儲存、選填期間與 Trend cadence（[#50](https://github.com/shiroki9979/weekly-report-builder/issues/50)） |
+| [ADR-0002 Deck Theme](adr/0002-deck-theme.md)                                            | 主題固定清單、token 角色名稱為契約、字型交付方式                                                                            |
 
 ## 其他
 
-| 文件                            | 說明                    |
-| ------------------------------- | ----------------------- |
-| [AGENTS.md](../AGENTS.md)       | Agent 語言與 issue 慣例 |
-| [CHANGELOG.md](../CHANGELOG.md) | 版本變更紀錄            |
+| 文件                      | 說明                    |
+| ------------------------- | ----------------------- |
+| [AGENTS.md](../AGENTS.md) | Agent 語言與 issue 慣例 |

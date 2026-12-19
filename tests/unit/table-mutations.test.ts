@@ -5,13 +5,12 @@ import {
   addTableRow,
   removeTableColumn,
   removeTableRow,
-} from "@/lib/week-editor"
-import { parseWeekDocument } from "@/lib/week-document"
+} from "@/lib/deck-editor"
+import { isTwoColumnPage, parseDeck } from "@/lib/deck"
 
 function tableWeek() {
-  return parseWeekDocument({
-    start: "2026-08-24",
-    end: "2026-08-28",
+  return parseDeck({
+    period: { start: "2026-08-24", end: "2026-08-28" },
     pages: [
       {
         id: "p01",
@@ -34,11 +33,11 @@ function tableWeek() {
 }
 
 function tablePanel(week: ReturnType<typeof tableWeek>) {
-  const panel = week.pages[0].panel
-  if (panel.kind !== "table") {
+  const page = week.pages[0]
+  if (!isTwoColumnPage(page) || page.panel.kind !== "table") {
     throw new Error("expected table panel")
   }
-  return panel
+  return page.panel
 }
 
 describe("table row and column mutations", () => {

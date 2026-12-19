@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
 
 import { EditorialFrame } from "@/components/stage/editorial-frame"
 import type { StagePageContext } from "@/lib/stage-page-context"
@@ -7,15 +7,16 @@ import {
   exactTrendValue,
   formatTrendTarget,
   formatTrendValue,
-  observationMonday,
+  observationDate,
   TARGET_NOT_SET,
   targetMet,
   trendBounds,
   trendDirectionRule,
-  trendEndMonday,
+  trendCadenceRule,
+  trendEndDate,
   UNMEASURED_COPY,
 } from "@/lib/trend-target"
-import type { TrendTargetPage, WeeklyObservation } from "@/lib/week-document"
+import type { TrendTargetPage, TrendObservation } from "@/lib/deck"
 
 type Props = { page: TrendTargetPage; context: StagePageContext }
 
@@ -43,7 +44,7 @@ const MISSING_MARK_LIFT = 3
 const LATEST_POINT_RADIUS = 6
 const POINT_RADIUS = 4
 // 超過此週數時改為隔週標日期，避免日期標籤互相重疊
-const DENSE_X_AXIS_WEEKS = 8
+const DENSE_X_AXIS_POSITIONS = 8
 // 科學記號保留四位有效數字；跨度不到 1% 時改以 offset 顯示差值，避免刻度捨入後相同。
 const NARROW_RANGE_RATIO = 1e-2
 const OFFSET_TICK_DIGITS = 3
@@ -53,26 +54,70 @@ const PLAIN_TICK_DIGITS = 12
 // 左側留白約容納八個完整數字，更長的軸標改用科學記號。
 const MAX_PLAIN_TICK_CHARS = 8
 const SCIENTIFIC_TICK_DECIMALS = 3
-// html-to-image 擷取 PNG 時不會把 stylesheet 或 var() 帶進 SVG 子元素，
-// SVG 外觀（顏色、線寬、字級）只能以字面值寫在屬性上；顏色須與 stage.css／editorial-layouts.css 的同名 token 一致
-const SVG_INK = {
-  line: "#d0d7de",
-  mute: "#5c5c5c",
-  blue: "#2e75b6",
-  warnInk: "#8a5508",
-  paper: "#ffffff",
+// html-to-image 深複製 SVG 並跳過子元素的 computed style；擷取前須把主題角色解析成字面色碼。
+const SVG_INK_ROLES = {
+  line: "--line",
+  mute: "--mute",
+  accent: "--accent",
+  warnInk: "--warn-ink",
+  paper: "--paper",
 } as const
 
-const SVG_STYLE = {
-  grid: { stroke: SVG_INK.line },
-  axis: { fill: SVG_INK.mute, fontSize: AXIS_FONT_SIZE },
-  target: { stroke: SVG_INK.warnInk, strokeWidth: 3, strokeDasharray: "7 5" },
-  line: { fill: "none", stroke: SVG_INK.blue, strokeWidth: 3 },
-  point: { fill: SVG_INK.blue, stroke: SVG_INK.paper, strokeWidth: 2 },
-  missing: { fill: SVG_INK.mute, fontSize: 20, fontWeight: 700 },
-} as const
+type SvgInkRole = keyof typeof SVG_INK_ROLES
+type SvgInk = Record<SvgInkRole, string>
 
-function latestWeekStatus(page: TrendTargetPage): string {
+const SVG_INK_KEYS = Object.keys(SVG_INK_ROLES) as SvgInkRole[]
+
+// 量到 DOM 之前先引用 CSS 變數，預覽仍正確上色；擷取前會換成字面色碼
+const FALLBACK_INK = Object.fromEntries(
+  SVG_INK_KEYS.map((key) => [key, `var(${SVG_INK_ROLES[key]})`])
+) as SvgInk
+
+// 每次 render 後重讀：主題切換與繪圖框重新掛載都會改變可讀到的角色，
+// sameInk 讓色碼未變時不觸發再次 render
+function useTrendSvgStyles(ref: RefObject<HTMLElement | null>): SvgStyles {
+  const [ink, setInk] = useState<SvgInk>(FALLBACK_INK)
+  // 主題只存在於祖先節點的 data-theme，沒有可列入的依賴值；sameInk 保證不會無限更新
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!ref.current) return
+    const resolved = readInk(ref.current)
+    setInk((current) => {
+      const next = { ...current, ...resolved }
+      return sameInk(next, current) ? current : next
+    })
+  })
+  return svgStyles(ink)
+}
+
+function readInk(element: Element): Partial<SvgInk> {
+  const computed = getComputedStyle(element)
+  return Object.fromEntries(
+    SVG_INK_KEYS.flatMap((key) => {
+      const value = computed.getPropertyValue(SVG_INK_ROLES[key]).trim()
+      return value ? [[key, value]] : []
+    })
+  )
+}
+
+function sameInk(left: SvgInk, right: SvgInk): boolean {
+  return SVG_INK_KEYS.every((key) => left[key] === right[key])
+}
+
+function svgStyles(ink: SvgInk) {
+  return {
+    grid: { stroke: ink.line },
+    axis: { fill: ink.mute, fontSize: AXIS_FONT_SIZE },
+    target: { stroke: ink.warnInk, strokeWidth: 3, strokeDasharray: "7 5" },
+    line: { fill: "none", stroke: ink.accent, strokeWidth: 3 },
+    point: { fill: ink.accent, stroke: ink.paper, strokeWidth: 2 },
+    missing: { fill: ink.mute, fontSize: 20, fontWeight: 700 },
+  }
+}
+
+type SvgStyles = ReturnType<typeof svgStyles>
+
+function latestStatus(page: TrendTargetPage): string {
   const latest = page.observations.at(-1)
   if (!latest) return UNMEASURED_COPY.unfilled.latestStatus
   if (latest.state !== "measured")
@@ -103,12 +148,6 @@ function axisLabel(value: number, offset: number): string {
   return plain.length <= MAX_PLAIN_TICK_CHARS
     ? plain
     : rounded.toExponential(SCIENTIFIC_TICK_DECIMALS)
-}
-
-// 軸上空間只夠放月／日，年份由下方的 Observed weeks 範圍交代
-function monthDayLabel(monday: string): string {
-  const [, month, day] = monday.split("-")
-  return `${month}/${day}`
 }
 
 function axisOffsetFor([minimum, maximum]: [number, number]): number {
@@ -164,7 +203,7 @@ function chartGeometry(
 type ChartGeometry = ReturnType<typeof chartGeometry>
 
 function observationText(
-  entry: WeeklyObservation,
+  entry: TrendObservation,
   page: TrendTargetPage
 ): string {
   return entry.state === "measured"
@@ -173,12 +212,12 @@ function observationText(
 }
 
 function trendDescription(page: TrendTargetPage): string {
-  const { startMonday } = page
-  if (!startMonday) return "Starting Monday not set"
+  const { cadence, start } = page
+  if (!start) return `${trendCadenceRule(cadence).startLabel} not set`
   return page.observations
     .map(
       (entry, index) =>
-        `${observationMonday(startMonday, index)}: ${observationText(entry, page)}`
+        `${observationDate(cadence, start, index)}: ${observationText(entry, page)}`
     )
     .join("; ")
 }
@@ -188,13 +227,19 @@ function metricCaption(page: TrendTargetPage): string {
   return unit ? `${label} (${unit})` : label
 }
 
-function TrendYAxis({ geometry }: { geometry: ChartGeometry }) {
+function TrendYAxis({
+  geometry,
+  styles,
+}: {
+  geometry: ChartGeometry
+  styles: SvgStyles
+}) {
   const { axisOffset, y, ticks } = geometry
   return ticks.map((tick, index) => (
     <g key={index}>
       <line
         className="editorial-trend-grid"
-        {...SVG_STYLE.grid}
+        {...styles.grid}
         x1={CHART_LEFT}
         x2={CHART_RIGHT}
         y1={y(tick)}
@@ -202,7 +247,7 @@ function TrendYAxis({ geometry }: { geometry: ChartGeometry }) {
       />
       <text
         className="editorial-trend-axis"
-        {...SVG_STYLE.axis}
+        {...styles.axis}
         x={CHART_LEFT - Y_LABEL_GAP}
         y={y(tick) + Y_LABEL_BASELINE}
         textAnchor="end"
@@ -218,17 +263,19 @@ function TrendMarker({
   index,
   isLatest,
   geometry,
+  styles,
 }: {
-  entry: WeeklyObservation
+  entry: TrendObservation
   index: number
   isLatest: boolean
   geometry: ChartGeometry
+  styles: SvgStyles
 }) {
   if (entry.state === "measured")
     return (
       <circle
         className="editorial-trend-point"
-        {...SVG_STYLE.point}
+        {...styles.point}
         cx={geometry.x(index)}
         cy={geometry.y(entry.value)}
         r={isLatest ? LATEST_POINT_RADIUS : POINT_RADIUS}
@@ -238,7 +285,7 @@ function TrendMarker({
     return (
       <text
         className="editorial-trend-missing"
-        {...SVG_STYLE.missing}
+        {...styles.missing}
         aria-label={UNMEASURED_COPY.missing.observation}
         textAnchor="middle"
         x={geometry.x(index)}
@@ -253,21 +300,23 @@ function TrendMarker({
 function TrendSeries({
   page,
   geometry,
+  styles,
 }: {
   page: TrendTargetPage
   geometry: ChartGeometry
+  styles: SvgStyles
 }) {
   return (
     <>
       <path
         className="editorial-trend-line"
-        {...SVG_STYLE.line}
+        {...styles.line}
         d={geometry.line}
       />
       {page.target !== null ? (
         <line
           className="editorial-trend-target"
-          {...SVG_STYLE.target}
+          {...styles.target}
           x1={CHART_LEFT}
           x2={CHART_RIGHT}
           y1={geometry.y(page.target)}
@@ -281,6 +330,7 @@ function TrendSeries({
           index={index}
           isLatest={index === page.observations.length - 1}
           geometry={geometry}
+          styles={styles}
         />
       ))}
     </>
@@ -288,25 +338,30 @@ function TrendSeries({
 }
 
 function showsDateLabel(index: number, length: number): boolean {
-  return length <= DENSE_X_AXIS_WEEKS || index % 2 === 0 || index === length - 1
+  return (
+    length <= DENSE_X_AXIS_POSITIONS || index % 2 === 0 || index === length - 1
+  )
 }
 
 function TrendXAxis({
   page,
   geometry,
+  styles,
 }: {
   page: TrendTargetPage
   geometry: ChartGeometry
+  styles: SvgStyles
 }) {
-  const { startMonday } = page
-  if (!startMonday) return null
+  const { cadence, start } = page
+  if (!start) return null
+  const rule = trendCadenceRule(cadence)
   return page.observations.map((_, index) => {
-    const monday = observationMonday(startMonday, index)
+    const date = observationDate(cadence, start, index)
     return (
-      <g key={monday}>
+      <g key={date}>
         <line
           className="editorial-trend-grid"
-          {...SVG_STYLE.grid}
+          {...styles.grid}
           x1={geometry.x(index)}
           x2={geometry.x(index)}
           y1={geometry.bottom}
@@ -315,12 +370,12 @@ function TrendXAxis({
         {showsDateLabel(index, page.observations.length) ? (
           <text
             className="editorial-trend-axis"
-            {...SVG_STYLE.axis}
+            {...styles.axis}
             x={geometry.x(index)}
             y={geometry.bottom + X_LABEL_OFFSET}
             textAnchor="middle"
           >
-            {monthDayLabel(monday)}
+            {rule.axisLabel(date)}
           </text>
         ) : null}
       </g>
@@ -378,6 +433,7 @@ function TrendPlot({
   targetLabel: string
 }) {
   const { ref, height, minHeightPx } = useFittedChartHeight()
+  const styles = useTrendSvgStyles(ref)
   const geometry = chartGeometry(page, bounds, height)
   return (
     <div
@@ -390,13 +446,15 @@ function TrendPlot({
         role="img"
         aria-label={`${metricCaption(page)}; ${targetLabel}`}
       >
-        <title>{metricCaption(page)} by week</title>
+        <title>
+          {metricCaption(page)} by {trendCadenceRule(page.cadence).noun}
+        </title>
         <desc>
           {trendDescription(page)}; {targetLabel}
         </desc>
-        <TrendYAxis geometry={geometry} />
-        <TrendSeries page={page} geometry={geometry} />
-        <TrendXAxis page={page} geometry={geometry} />
+        <TrendYAxis geometry={geometry} styles={styles} />
+        <TrendSeries page={page} geometry={geometry} styles={styles} />
+        <TrendXAxis page={page} geometry={geometry} styles={styles} />
       </svg>
     </div>
   )
@@ -423,8 +481,8 @@ function TrendLegend({
         ) : null}
       </div>
       <p className="editorial-trend-range">
-        Observed weeks: {page.startMonday ?? "—"} –{" "}
-        {trendEndMonday(page) ?? "—"}
+        Observed {trendCadenceRule(page.cadence).pluralNoun}:{" "}
+        {page.start ?? "—"} – {trendEndDate(page) ?? "—"}
       </p>
     </>
   )
@@ -463,24 +521,25 @@ function TrendChart({ page }: { page: TrendTargetPage }) {
 
 function TrendSummary({ page }: { page: TrendTargetPage }) {
   const latest = page.observations.at(-1)
+  const rule = trendCadenceRule(page.cadence)
   return (
     <section
       className="editorial-trend-summary"
-      aria-label="Latest week and target"
+      aria-label={`Latest ${rule.noun} and target`}
     >
       <div>
         <p className="editorial-trend-label">
-          Latest week · {trendEndMonday(page) ?? "—"}
+          Latest {rule.noun} · {trendEndDate(page) ?? "—"}
         </p>
         <p className="editorial-trend-value">
           {latest?.state === "measured"
             ? formatTrendValue(latest.value, page)
             : "—"}
         </p>
-        <p className="editorial-trend-status">{latestWeekStatus(page)}</p>
+        <p className="editorial-trend-status">{latestStatus(page)}</p>
       </div>
       <div>
-        <p className="editorial-trend-label">Weekly target</p>
+        <p className="editorial-trend-label">{rule.titleAdjective} target</p>
         <p className="editorial-trend-value">
           {formatTrendTarget(page) ?? "—"}
         </p>
@@ -496,11 +555,7 @@ function TrendSummary({ page }: { page: TrendTargetPage }) {
 export function TrendTargetSlide({ page, context }: Props) {
   const comparison = exactComparison(page)
   return (
-    <EditorialFrame
-      eyebrow="Trend & Target"
-      headline={page.title}
-      context={context}
-    >
+    <EditorialFrame page={page} context={context}>
       <div className="editorial-trend">
         <TrendChart page={page} />
         <TrendSummary page={page} />

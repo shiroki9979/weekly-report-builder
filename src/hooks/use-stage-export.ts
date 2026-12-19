@@ -11,8 +11,9 @@ import { errorMessage } from "@/lib/error-message"
 import { exportPage } from "@/lib/export-page-gate"
 import { formatExportIssues } from "@/lib/export-readiness"
 import { summarizeExportResult, type ExportResult } from "@/lib/export-result"
-import type { WeekPage } from "@/lib/week-document"
-import { exportVisiblePages } from "@/lib/week-export"
+import type { Page } from "@/lib/deck"
+import { builderCommitNotice } from "@/lib/builder-commit"
+import { exportVisiblePages } from "@/lib/deck-export"
 
 type UseStageExportOptions = {
   operationSnapshot: () => SessionOperationSnapshot | null
@@ -95,18 +96,18 @@ export function useStageExport({ operationSnapshot }: UseStageExportOptions) {
 
   const downloadVisiblePages =
     useCallback(async (): Promise<ExportCommandResult> => {
-      const started = start((snapshot) => snapshot.week)
+      const started = start((snapshot) => snapshot.deck)
       if (started.kind !== "started") {
         return started
       }
-      const { operation, target: week } = started
+      const { operation, target: deck } = started
 
       setExporting(true)
 
       try {
         const result = await exportVisiblePages(
-          operation.snapshot.monday,
-          week,
+          operation.snapshot.deckId,
+          deck,
           {
             adapter: browserCaptureAdapter,
             download: downloadBlob,
@@ -118,7 +119,11 @@ export function useStageExport({ operationSnapshot }: UseStageExportOptions) {
         if (!isActive(operation)) {
           return { kind: "disposed" }
         }
-        setLastResult({ kind: "batch", data: result })
+        setLastResult({
+          kind: "batch",
+          data: result,
+          builderNotice: builderCommitNotice(deck.builder?.commit),
+        })
       } finally {
         finish(operation)
       }
@@ -142,7 +147,7 @@ export function useStageExport({ operationSnapshot }: UseStageExportOptions) {
         }
         setLastResult({
           kind: "copy",
-          monday: operation.snapshot.monday,
+          deckId: operation.snapshot.deckId,
           pageId: page.id,
           error: outcome.kind === "rejected" ? outcome.reason : null,
         })
@@ -163,10 +168,8 @@ export function useStageExport({ operationSnapshot }: UseStageExportOptions) {
   }
 }
 
-function selectedPage(
-  snapshot: SessionOperationSnapshot
-): WeekPage | undefined {
-  return snapshot.week.pages.find((page) => page.id === snapshot.selectedPageId)
+function selectedPage(snapshot: SessionOperationSnapshot): Page | undefined {
+  return snapshot.deck.pages.find((page) => page.id === snapshot.selectedPageId)
 }
 
 type CopyOutcome =
@@ -176,13 +179,18 @@ type CopyOutcome =
 
 async function copyPageImage(
   operation: ExportOperation,
-  page: WeekPage
+  page: Page
 ): Promise<CopyOutcome> {
-  const result = await exportPage(operation.snapshot.week, page, {
-    adapter: browserCaptureAdapter,
-    metricInput: operation.snapshot.metricInput,
-    signal: operation.controller.signal,
-  })
+  const result = await exportPage(
+    operation.snapshot.deckId,
+    operation.snapshot.deck,
+    page,
+    {
+      adapter: browserCaptureAdapter,
+      metricInput: operation.snapshot.metricInput,
+      signal: operation.controller.signal,
+    }
+  )
   if (result.kind === "blocked") {
     return { kind: "rejected", reason: formatExportIssues(result.issues) }
   }

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HtmlSlide } from "@/components/stage/html-slide"
-import type { HtmlWeekPage } from "@/lib/week-document"
+import type { HtmlPage } from "@/lib/deck"
 
 describe("HtmlSlide", () => {
   beforeEach(() => {
@@ -14,14 +14,14 @@ describe("HtmlSlide", () => {
   })
 
   it("renders a stage-warning with data-status=error when htmlFile is invalid", () => {
-    const page: HtmlWeekPage = {
+    const page: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "Test",
       htmlFile: "../invalid.html",
     }
 
-    render(<HtmlSlide page={page} monday="2026-08-24" />)
+    render(<HtmlSlide page={page} documentId="2026-08-24" />)
 
     const statusEl = screen.getByRole("status")
     expect(statusEl).toHaveTextContent("Invalid HTML file: ../invalid.html")
@@ -34,14 +34,14 @@ describe("HtmlSlide", () => {
       () => new Promise(() => {})
     )
 
-    const page: HtmlWeekPage = {
+    const page: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "Test",
       htmlFile: "p03.html",
     }
 
-    render(<HtmlSlide page={page} monday="2026-08-24" />)
+    render(<HtmlSlide page={page} documentId="2026-08-24" />)
 
     const placeholder = screen.getByRole("status")
     expect(placeholder).toHaveTextContent("Loading HTML slide…")
@@ -55,14 +55,14 @@ describe("HtmlSlide", () => {
       statusText: "Not Found",
     } as Response)
 
-    const page: HtmlWeekPage = {
+    const page: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "Test",
       htmlFile: "missing.html",
     }
 
-    render(<HtmlSlide page={page} monday="2026-08-24" />)
+    render(<HtmlSlide page={page} documentId="2026-08-24" />)
 
     await waitFor(() => {
       const statusEl = screen.getByRole("status")
@@ -82,14 +82,14 @@ describe("HtmlSlide", () => {
       text: async () => rawHtml,
     } as Response)
 
-    const page: HtmlWeekPage = {
+    const page: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "Preview Test",
       htmlFile: "p03.html",
     }
 
-    render(<HtmlSlide page={page} monday="2026-08-24" isCapture={false} />)
+    render(<HtmlSlide page={page} documentId="2026-08-24" isCapture={false} />)
 
     await waitFor(() => {
       const shadowHost = screen.getByTestId("html-slide-shadow")
@@ -111,14 +111,14 @@ describe("HtmlSlide", () => {
       text: async () => rawHtml,
     } as Response)
 
-    const page: HtmlWeekPage = {
+    const page: HtmlPage = {
       id: "p03",
       layout: "html",
       title: "Capture Test",
       htmlFile: "p03.html",
     }
 
-    render(<HtmlSlide page={page} monday="2026-08-24" isCapture={true} />)
+    render(<HtmlSlide page={page} documentId="2026-08-24" isCapture={true} />)
 
     await waitFor(() => {
       const captureEl = screen.getByTestId("html-slide-capture")

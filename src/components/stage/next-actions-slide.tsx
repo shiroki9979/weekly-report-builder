@@ -2,7 +2,7 @@ import type { CSSProperties } from "react"
 
 import { EditorialFrame } from "@/components/stage/editorial-frame"
 import type { StagePageContext } from "@/lib/stage-page-context"
-import { nextActionsVariant, type NextActionsPage } from "@/lib/week-document"
+import { nextActionsVariant, type NextActionsPage } from "@/lib/deck"
 
 type NextActionsSlideProps = {
   page: NextActionsPage
@@ -20,11 +20,7 @@ export function NextActionsSlide({ page, context }: NextActionsSlideProps) {
   } as CSSProperties
 
   return (
-    <EditorialFrame
-      eyebrow="Next Actions"
-      headline={page.title}
-      context={context}
-    >
+    <EditorialFrame page={page} context={context}>
       {rows && (
         <div className="editorial-action-row-headings" aria-hidden="true">
           <span />

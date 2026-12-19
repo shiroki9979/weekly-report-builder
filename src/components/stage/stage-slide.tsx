@@ -1,21 +1,19 @@
+import { FullWidthPanelSlide } from "@/components/stage/full-width-panel-slide"
+import { SideBySideSlide } from "./side-by-side-slide"
+import { CoverSlide } from "./cover-slide"
+import { ClosingSlide } from "./closing-slide"
 import { EvidenceDecisionSlide } from "@/components/stage/evidence-decision-slide"
 import { HtmlSlide } from "@/components/stage/html-slide"
 import { NextActionsSlide } from "@/components/stage/next-actions-slide"
 import { TwoColumnSlide } from "@/components/stage/two-column-slide"
-import { WeeklyOverviewSlide } from "@/components/stage/weekly-overview-slide"
+import { OverviewSlide } from "@/components/stage/overview-slide"
 import { TrendTargetSlide } from "@/components/stage/trend-target-slide"
-import {
-  mondayFromWeekLabel,
-  type StagePageContext,
-} from "@/lib/stage-page-context"
-import {
-  isHtmlWeekPage,
-  matchWeekPage,
-  type WeekPage,
-} from "@/lib/week-document"
+import { EditorialFooter } from "@/components/stage/editorial-footer"
+import type { StagePageContext } from "@/lib/stage-page-context"
+import { isHtmlPage, matchPage, type Page } from "@/lib/deck"
 
 export type StageSlideProps = {
-  page: WeekPage
+  page: Page
   context: StagePageContext
   isCapture?: boolean
 }
@@ -25,22 +23,34 @@ export function StageSlide({
   context,
   isCapture = false,
 }: StageSlideProps) {
-  const monday = mondayFromWeekLabel(context.weekLabel)
-
   return (
     <div className="stage-slide-host">
-      {context.pageLabel === "Hidden" ? (
+      {context.hidden ? (
         <p className="stage-hidden-label" role="status">
           Hidden
         </p>
       ) : null}
-      {matchWeekPage(page, {
-        html: (htmlPage) => (
-          <HtmlSlide page={htmlPage} monday={monday} isCapture={isCapture} />
+      {matchPage(page, {
+        fullWidthPanel: (fullWidth) => (
+          <FullWidthPanelSlide page={fullWidth} context={context} />
         ),
-        twoColumn: (twoColumn) => <TwoColumnSlide page={twoColumn} />,
-        weeklyOverview: (overview) => (
-          <WeeklyOverviewSlide page={overview} context={context} />
+        sideBySide: (comparison) => (
+          <SideBySideSlide page={comparison} context={context} />
+        ),
+        cover: (cover) => <CoverSlide page={cover} context={context} />,
+        closing: (closing) => <ClosingSlide page={closing} context={context} />,
+        html: (htmlPage) => (
+          <HtmlSlide
+            page={htmlPage}
+            documentId={context.documentId}
+            isCapture={isCapture}
+          />
+        ),
+        twoColumn: (twoColumn) => (
+          <TwoColumnSlide page={twoColumn} context={context} />
+        ),
+        overview: (overview) => (
+          <OverviewSlide page={overview} context={context} />
         ),
         evidenceDecision: (decision) => (
           <EvidenceDecisionSlide page={decision} context={context} />
@@ -57,8 +67,11 @@ export function StageSlide({
           </div>
         ),
       })}
-      {isHtmlWeekPage(page) && context.showPageNumber && context.pageLabel ? (
-        <footer className="stage-page-number">{context.pageLabel}</footer>
+      {/* 頁尾畫在片段之外，預覽（Shadow DOM）與匯出（light DOM）才會一致 */}
+      {isHtmlPage(page) && context.footer ? (
+        <div className="editorial-html-footer">
+          <EditorialFooter {...context.footer} />
+        </div>
       ) : null}
     </div>
   )

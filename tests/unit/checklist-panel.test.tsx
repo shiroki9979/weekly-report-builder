@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { ChecklistPanelView } from "@/components/stage/panels/checklist-panel"
-import type { ChecklistPanel } from "@/lib/week-document"
+import type { ChecklistPanel } from "@/lib/deck"
 
 const samplePanel: ChecklistPanel = {
   kind: "checklist",
@@ -22,9 +22,7 @@ describe("ChecklistPanelView", () => {
 
     const items = screen.getAllByTestId("checklist-item")
     expect(items).toHaveLength(3)
-    expect(items[0]).toHaveTextContent(
-      "Scale diagnostics pass before rollout"
-    )
+    expect(items[0]).toHaveTextContent("Scale diagnostics pass before rollout")
     expect(items[0]).not.toHaveClass("checked")
     expect(items[1]).toHaveClass("checked")
     expect(items[2]).not.toHaveClass("checked")

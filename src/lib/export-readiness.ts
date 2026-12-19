@@ -2,31 +2,38 @@ import {
   CARDINALITY,
   hasValidMetricFormat,
   isFiniteNonNegative,
-  isHtmlWeekPage,
-  isStructuredWeekPage,
+  isHtmlPage,
+  isStructuredPage,
   isSupportedStagePage,
-  matchWeekPage,
+  matchPage,
   type ChartPanel,
+  type ClosingPage,
+  type SideBySidePage,
   type ChecklistPanel,
   type FlowPanel,
   type EvidenceDecisionPage,
   type NextActionsPage,
   type TrendTargetPage,
   type Outcome,
-  type StructuredWeekPage,
+  type StructuredPage,
   type TablePanel,
-  type TwoColumnWeekPage,
-  type WeekPage,
-  type WeeklyOverviewPage,
-} from "./week-document"
+  type TwoColumnPage,
+  type FullWidthPanelPage,
+  type Panel,
+  type Page,
+  type OverviewPage,
+} from "./deck"
 import { errorMessage } from "./error-message"
+import { isBlank } from "./optional-text"
+import { headlineIssues } from "./page-chrome"
 import {
   isTrendDirection,
   trendBounds,
+  trendCadenceRule,
   trendDatingError,
-  trendEndMonday,
+  trendEndDate,
 } from "./trend-target"
-import { isCalendarMonday } from "./week-id"
+import { isCalendarDate } from "./calendar-date"
 import { observationEntryPath, trendInputError } from "./trend-input"
 
 import {
@@ -75,10 +82,6 @@ function missing(path: string, message: string): ExportIssue {
 
 function invalid(path: string, message: string): ExportIssue {
   return { code: "invalid-content", path, message }
-}
-
-function isBlank(value: string): boolean {
-  return value.trim() === ""
 }
 
 function assessTable(panel: TablePanel): ExportIssue[] {
@@ -203,12 +206,40 @@ function assessChecklist(panel: ChecklistPanel): ExportIssue[] {
   )
 }
 
-function assessTwoColumn(page: TwoColumnWeekPage): ExportIssue[] {
+function assessClosing(page: ClosingPage): ExportIssue[] {
   const issues: ExportIssue[] = []
+  page.takeaways.forEach((takeaway, index) => {
+    if (isBlank(takeaway.text))
+      issues.push(
+        missing(`takeaways[${index}].text`, "Takeaway text is required")
+      )
+  })
+  return issues
+}
 
-  if (isBlank(page.title)) {
-    issues.push(missing("title", "Title is required"))
-  }
+function assessSideBySide(page: SideBySidePage): ExportIssue[] {
+  const issues: ExportIssue[] = []
+  page.columns.forEach((column, columnIndex) => {
+    const path = `columns[${columnIndex}]`
+    if (isBlank(column.label))
+      issues.push(missing(`${path}.label`, "Column label is required"))
+    column.points.forEach((point, pointIndex) => {
+      if (isBlank(point))
+        issues.push(
+          missing(
+            `${path}.points[${pointIndex}]`,
+            "Comparison point is required"
+          )
+        )
+    })
+  })
+  if (page.tradeoff && isBlank(page.tradeoff.why))
+    issues.push(missing("tradeoff.why", "Tradeoff reason is required"))
+  return issues
+}
+
+function assessTwoColumn(page: TwoColumnPage): ExportIssue[] {
+  const issues: ExportIssue[] = []
 
   page.items.forEach((item, index) => {
     if (isBlank(item.heading)) {
@@ -225,24 +256,26 @@ function assessTwoColumn(page: TwoColumnWeekPage): ExportIssue[] {
     issues.push(missing("panel.title", "Panel title is required"))
   }
 
-  switch (page.panel.kind) {
-    case "table":
-      issues.push(...assessTable(page.panel))
-      break
-    case "chart":
-      issues.push(...assessChart(page.panel))
-      break
-    case "flow":
-      issues.push(...assessFlow(page.panel))
-      break
-    case "checklist":
-      issues.push(...assessChecklist(page.panel))
-      break
-    case "fields":
-      break
-  }
+  return [...issues, ...assessPanelContent(page.panel)]
+}
 
-  return issues
+function assessFullWidthPanel(page: FullWidthPanelPage): ExportIssue[] {
+  return assessPanelContent(page.panel)
+}
+
+function assessPanelContent(panel: Panel): ExportIssue[] {
+  switch (panel.kind) {
+    case "table":
+      return assessTable(panel)
+    case "chart":
+      return assessChart(panel)
+    case "flow":
+      return assessFlow(panel)
+    case "checklist":
+      return assessChecklist(panel)
+    case "fields":
+      return []
+  }
 }
 
 function requireOutcomeText(outcome: Outcome, prefix: string): ExportIssue[] {
@@ -264,12 +297,8 @@ function requireOutcomeText(outcome: Outcome, prefix: string): ExportIssue[] {
   return issues
 }
 
-function assessWeeklyOverview(page: WeeklyOverviewPage): ExportIssue[] {
+function assessOverview(page: OverviewPage): ExportIssue[] {
   const issues: ExportIssue[] = []
-
-  if (isBlank(page.title)) {
-    issues.push(missing("title", "Title is required"))
-  }
 
   issues.push(...requireOutcomeText(page.lead, "lead"))
   page.supporting.forEach((outcome, index) => {
@@ -314,9 +343,6 @@ function assessEvidenceDecision(
 ): ExportIssue[] {
   const issues: ExportIssue[] = []
 
-  if (isBlank(page.title)) {
-    issues.push(missing("title", "Title is required"))
-  }
   if (isBlank(page.verdict)) {
     issues.push(missing("verdict", "Verdict is required"))
   }
@@ -352,10 +378,6 @@ function assessEvidenceDecision(
 function assessNextActions(page: NextActionsPage): ExportIssue[] {
   const issues: ExportIssue[] = []
 
-  if (isBlank(page.title)) {
-    issues.push(missing("title", "Title is required"))
-  }
-
   page.commitments.forEach((commitment, index) => {
     if (isBlank(commitment.title)) {
       issues.push(
@@ -380,12 +402,12 @@ function assessNextActions(page: NextActionsPage): ExportIssue[] {
 function assessTrendTarget(
   page: TrendTargetPage,
   inputs: MetricInputMap,
-  reportingMonday?: string
+  asOf?: string
 ): ExportIssue[] {
   return [
     ...trendTextIssues(page),
     ...trendPendingInputIssues(page, inputs),
-    ...trendDateIssues(page, reportingMonday),
+    ...trendDateIssues(page, asOf),
     ...trendTargetIssues(page),
     ...trendFormatIssues(page),
     ...trendObservationIssues(page),
@@ -395,7 +417,6 @@ function assessTrendTarget(
 
 function trendTextIssues(page: TrendTargetPage): ExportIssue[] {
   const fields = [
-    ["title", page.title, "Title"],
     ["metric.label", page.metric.label, "Metric label"],
     ["interpretation", page.interpretation, "Interpretation"],
     ["measurementContext", page.measurementContext, "Measurement Context"],
@@ -410,7 +431,7 @@ function trendPendingInputIssues(
   inputs: MetricInputMap
 ): ExportIssue[] {
   const paths: TrendInputPath[] = [
-    "startMonday",
+    "start",
     "target",
     ...page.observations.map((_, index) => observationPath(index)),
   ]
@@ -420,25 +441,30 @@ function trendPendingInputIssues(
   })
 }
 
-function trendDateIssues(
-  page: TrendTargetPage,
-  reportingMonday?: string
-): ExportIssue[] {
-  if (!page.startMonday)
-    return [missing("startMonday", "Starting Monday is required")]
+// 觀測區間不得超過 Deck 的期間終點；以週為單位時等同「不晚於報告週」。沒有期間的 Deck 沒有可比較的報告日
+function trendDateIssues(page: TrendTargetPage, asOf?: string): ExportIssue[] {
+  if (!page.start)
+    return [
+      missing(
+        "start",
+        `${trendCadenceRule(page.cadence).startLabel} is required`
+      ),
+    ]
   const datingError = trendDatingError(
-    page.startMonday,
+    page.cadence,
+    page.start,
     page.observations.length
   )
   if (datingError) return [invalid(datingError.path, datingError.message)]
-  if (!reportingMonday || !isCalendarMonday(reportingMonday))
-    return [invalid("observations", "Reporting Monday is unavailable")]
-  const end = trendEndMonday(page)
-  if (end && end > reportingMonday)
+  if (asOf === undefined) return []
+  if (!isCalendarDate(asOf))
+    return [invalid("observations", "Deck period end is not a valid date")]
+  const end = trendEndDate(page)
+  if (end && end > asOf)
     return [
       invalid(
         "observations",
-        `Observed range ends ${end}, after reporting week ${reportingMonday}`
+        `Observed range ends ${end}, after the deck period ending ${asOf}`
       ),
     ]
   return []
@@ -467,7 +493,7 @@ function trendObservationIssues(page: TrendTargetPage): ExportIssue[] {
     issues.push(
       invalid(
         "observations",
-        `Trend requires ${min} to ${max} weekly positions`
+        `Trend requires ${min} to ${max} ${trendCadenceRule(page.cadence).adjective} positions`
       )
     )
   page.observations.forEach((entry, index) => {
@@ -502,25 +528,35 @@ function trendAxisIssues(page: TrendTargetPage): ExportIssue[] {
   }
 }
 
-// Metric Input 與報告週一總是一起決定內容是否就緒，合成一個 context 傳遞
+// Metric Input 與 Deck 期間終點總是一起決定內容是否就緒，合成一個 context 傳遞
 export type ReadinessContext = {
   metricInput?: MetricInputMap
-  reportingMonday?: string
+  asOf?: string
 }
 
-// issue 依各版面 schema 宣告序逐欄產生，呼叫端可直接依序顯示
+// issue 依各版面 schema 宣告序逐欄產生，呼叫端可直接依序顯示；Headline 屬於 chrome，先於本文
 export function assessContentReadiness(
-  page: StructuredWeekPage,
-  { metricInput = {}, reportingMonday }: ReadinessContext = {}
+  page: StructuredPage,
+  context: ReadinessContext = {}
 ): ExportIssue[] {
-  return matchWeekPage(page, {
+  return [...headlineIssues(page), ...assessPageContent(page, context)]
+}
+
+function assessPageContent(
+  page: StructuredPage,
+  { metricInput = {}, asOf }: ReadinessContext
+): ExportIssue[] {
+  return matchPage(page, {
+    cover: () => [],
+    closing: assessClosing,
+    sideBySide: assessSideBySide,
+    fullWidthPanel: assessFullWidthPanel,
     twoColumn: assessTwoColumn,
-    weeklyOverview: assessWeeklyOverview,
+    overview: assessOverview,
     evidenceDecision: (decision) =>
       assessEvidenceDecision(decision, metricInput),
     nextActions: assessNextActions,
-    trendTarget: (trend) =>
-      assessTrendTarget(trend, metricInput, reportingMonday),
+    trendTarget: (trend) => assessTrendTarget(trend, metricInput, asOf),
     html: () => [],
     unknown: () => [],
   })
@@ -534,15 +570,15 @@ function overflowMessage(axes: ("horizontal" | "vertical")[]): string {
 }
 
 export function assessExportEligibility(
-  page: WeekPage,
+  page: Page,
   capture?: CaptureAssessment,
   context: ReadinessContext = {}
 ): ExportAssessment {
-  if (isHtmlWeekPage(page)) {
+  if (isHtmlPage(page)) {
     return { eligible: true, issues: [] }
   }
 
-  if (!isSupportedStagePage(page) || !isStructuredWeekPage(page)) {
+  if (!isSupportedStagePage(page) || !isStructuredPage(page)) {
     return {
       eligible: false,
       issues: [
@@ -606,10 +642,8 @@ export function formatExportIssues(issues: ExportIssue[]): string {
   return issues.map(formatExportIssue).join("; ")
 }
 
-export function issuePathsFor(page: WeekPage): Set<string> {
-  return issuePaths(
-    isStructuredWeekPage(page) ? assessContentReadiness(page) : []
-  )
+export function issuePathsFor(page: Page): Set<string> {
+  return issuePaths(isStructuredPage(page) ? assessContentReadiness(page) : [])
 }
 
 export function issuePaths(issues: ExportIssue[]): Set<string> {

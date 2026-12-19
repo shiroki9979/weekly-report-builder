@@ -10,21 +10,21 @@ import {
   setChartSeriesColor,
   setChartSeriesName,
   setChartSeriesValue,
-} from "@/lib/week-editor"
-import { parseWeekDocument } from "@/lib/week-document"
+} from "@/lib/deck-editor"
+import { isTwoColumnPage, parseDeck } from "@/lib/deck"
 
 const fixturePath = resolve(import.meta.dirname, "../fixtures/chart-week.json")
 
 function loadChartWeek() {
-  return parseWeekDocument(JSON.parse(readFileSync(fixturePath, "utf-8")))
+  return parseDeck(JSON.parse(readFileSync(fixturePath, "utf-8")))
 }
 
 function chartPanel(week: ReturnType<typeof loadChartWeek>) {
-  const panel = week.pages[0].panel
-  if (panel.kind !== "chart") {
+  const page = week.pages[0]
+  if (!isTwoColumnPage(page) || page.panel.kind !== "chart") {
     throw new Error("expected chart panel")
   }
-  return panel
+  return page.panel
 }
 
 describe("chart week-editor", () => {

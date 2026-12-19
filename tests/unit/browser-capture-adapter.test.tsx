@@ -4,7 +4,7 @@ import { browserCaptureAdapter } from "@/lib/browser-capture-adapter"
 import { isHtmlLoadFailure } from "@/lib/export-page-gate"
 import { STAGE_CAPTURE_ROOT_ATTR } from "@/lib/overflow-measurement"
 import { captureStageToPng } from "@/lib/stage-capture"
-import type { WeekDocument } from "@/lib/week-document"
+import type { Deck } from "@/lib/deck"
 
 vi.mock("@/lib/stage-capture", () => ({
   captureStageToPng: vi.fn(
@@ -28,9 +28,8 @@ const page = {
     series: [{ name: "Platform", values: [1] }],
   },
 }
-const week: WeekDocument = {
-  start: "2026-08-24",
-  end: "2026-08-28",
+const week: Deck = {
+  period: { start: "2026-08-24", end: "2026-08-28" },
   pages: [page],
 }
 
@@ -38,6 +37,26 @@ describe("browserCaptureAdapter", () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it("mounts the Deck Theme on the canonical capture root", async () => {
+    let theme: string | null = null
+    vi.mocked(captureStageToPng).mockImplementationOnce(async (element) => {
+      theme = element.getAttribute("data-theme")
+      return new Blob(["png"], { type: "image/png" })
+    })
+    const prepared = await browserCaptureAdapter.prepare(
+      "harbor",
+      { ...week, theme: "observatory" },
+      page
+    )
+    if (isHtmlLoadFailure(prepared)) throw new Error(prepared.message)
+    try {
+      await prepared.capture()
+    } finally {
+      prepared.dispose()
+    }
+    expect(theme).toBe("observatory")
   })
 
   it("mounts a Structured Layout, captures its canonical root, and removes the host on dispose", async () => {
@@ -50,7 +69,11 @@ describe("browserCaptureAdapter", () => {
       return new Blob(["png"], { type: "image/png" })
     })
 
-    const prepared = await browserCaptureAdapter.prepare(week, page)
+    const prepared = await browserCaptureAdapter.prepare(
+      "2026-08-24",
+      week,
+      page
+    )
     if (isHtmlLoadFailure(prepared)) throw new Error(prepared.message)
     const measurement = await prepared.measure()
     const blob = await prepared.capture()
@@ -74,7 +97,11 @@ describe("browserCaptureAdapter", () => {
     )
     vi.stubGlobal("cancelAnimationFrame", vi.fn())
     try {
-      const preparation = browserCaptureAdapter.prepare(week, page)
+      const preparation = browserCaptureAdapter.prepare(
+        "2026-08-24",
+        week,
+        page
+      )
       await vi.advanceTimersByTimeAsync(1000)
       const session = await preparation
       expect("capture" in session).toBe(true)
@@ -96,6 +123,7 @@ describe("browserCaptureAdapter", () => {
     try {
       const controller = new AbortController()
       const preparation = browserCaptureAdapter.prepare(
+        "2026-08-24",
         week,
         page,
         controller.signal

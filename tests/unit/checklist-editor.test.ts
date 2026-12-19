@@ -8,8 +8,8 @@ import {
   setChecklistItemChecked,
   setChecklistItemLabel,
   setChecklistPanelTitle,
-} from "@/lib/week-editor"
-import { parseWeekDocument } from "@/lib/week-document"
+} from "@/lib/deck-editor"
+import { isTwoColumnPage, parseDeck } from "@/lib/deck"
 
 const fixturePath = resolve(
   import.meta.dirname,
@@ -17,15 +17,15 @@ const fixturePath = resolve(
 )
 
 function loadChecklistWeek() {
-  return parseWeekDocument(JSON.parse(readFileSync(fixturePath, "utf-8")))
+  return parseDeck(JSON.parse(readFileSync(fixturePath, "utf-8")))
 }
 
 function checklistPanel(week: ReturnType<typeof loadChecklistWeek>) {
-  const panel = week.pages[0].panel
-  if (panel.kind !== "checklist") {
+  const page = week.pages[0]
+  if (!isTwoColumnPage(page) || page.panel.kind !== "checklist") {
     throw new Error("expected checklist panel")
   }
-  return panel
+  return page.panel
 }
 
 describe("checklist week-editor", () => {

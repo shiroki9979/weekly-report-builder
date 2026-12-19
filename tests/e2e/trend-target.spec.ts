@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test"
 import { readFile, writeFile } from "node:fs/promises"
-import { resetE2eWeeks } from "./weeks-reset"
+import { resetE2eDecks } from "./decks-reset"
 
-test.beforeEach(() => resetE2eWeeks())
+test.beforeEach(() => resetE2eDecks())
 
 test("authors, saves, reloads, copies, and exports a measured Trend & Target page", async ({
   page,
@@ -126,10 +126,11 @@ test("keeps the target line visible when every observation meets it exactly", as
   const plot = page
     .getByTestId("stage-frame")
     .locator(".editorial-trend-chart svg")
-  const sample = await plot.evaluate((svg) => {
+  const sample = await plot.evaluate((element) => {
+    const svg = element as SVGSVGElement
     const target = svg.querySelector(".editorial-trend-target")
     if (!target) throw new Error("Target line is missing")
-    const point = (svg as SVGSVGElement).createSVGPoint()
+    const point = svg.createSVGPoint()
     point.x = Number(target.getAttribute("x1")) + 16
     point.y = Number(target.getAttribute("y1"))
     const screenPoint = point.matrixTransform(svg.getScreenCTM()!)
@@ -358,7 +359,7 @@ test("clones dated evidence, maintains the window, confirms re-dating, and expor
   await expect(page.getByText("Saved", { exact: true })).toBeVisible()
 
   await page.getByRole("button", { name: "Create week" }).click()
-  await expect(page.getByRole("combobox", { name: "Week" })).toContainText(
+  await expect(page.getByRole("combobox", { name: "Deck" })).toContainText(
     "2026-09-07"
   )
   await page.getByRole("button", { name: "Edit", exact: true }).click()

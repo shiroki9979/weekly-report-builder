@@ -10,17 +10,36 @@
 
 /* 16:9 預覽畫布專用 token；不套用 shadcn 元件 */
 .stage-root {
-  --blue: #2e75b6;
-  --blue-deep: #1f5a8f;
-  --blue-soft: #c5d9ed;
-  --blue-wash: #eef4fa;
+  --accent: #2e75b6;
+  --accent-deep: #1f5a8f;
+  --accent-soft: #c5d9ed;
+  --accent-wash: #eef4fa;
+  --blue: var(--accent);
+  --blue-deep: var(--accent-deep);
+  --blue-soft: var(--accent-soft);
+  --blue-wash: var(--accent-wash);
+  --chart-1: var(--accent);
+  /* 第二系列需要介於 accent 與 accent-soft 之間的明度，沒有對應的語意角色 */
+  --chart-2: #7eb0d6;
+  --chart-3: var(--accent-soft);
+  --chart-4: var(--accent-deep);
+  --chart-5: var(--mute);
   --ink: #2d2d2d;
   --mute: #5c5c5c;
   --line: #d0d7de;
   --ok: #2f9e6b;
+  --ok-ink: #1f7a52;
   --ok-wash: #e6f6ee;
   --warn: #c47b16;
+  --warn-ink: #8a5508;
   --paper: #ffffff;
+  /* default 版型沒用到等寬字；只給 HTML Page 用，CJK 退回與內文相同的系統字型，不自架字型 */
+  --mono:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+    "PingFang TC", "Microsoft JhengHei", monospace;
+  /* Editorial Frame 外框與 Overview Outcome 標籤的字型；default 沿用內文字型。initial 讓 var() 在計算值時失效，font-family 退回繼承，
+     內文字型因此不必另設角色。主題要讓外框換字型時只覆寫這個值 */
+  --frame-font: initial;
 
   box-sizing: border-box;
   width: 100%;
@@ -52,22 +71,6 @@
   padding: 1.5rem;
 }
 
-.stage-slide {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 4.6% 5% 6.4%;
-}
-
-.stage-slide h1 {
-  font-size: clamp(18px, 3.6cqw, 52px);
-  font-weight: 700;
-  color: var(--blue);
-  letter-spacing: 0.01em;
-  margin: 0 0 2.4%;
-  line-height: 1.15;
-}
-
 .stage-cols {
   display: grid;
   grid-template-columns: 1.22fr 0.78fr;
@@ -83,13 +86,12 @@
   gap: 1.45em;
 }
 
-/* 採懸掛縮排（hanging indent）：小標與內文起始邊對齊主標題（5% 格線），圓點懸掛於左側間距 */
+/* 圓點對齊主標的起始邊（5% 格線），整個項目留在標題範圍內，不懸掛到左側內距 */
 .stage-item {
   display: grid;
   grid-template-columns: 0.55em 1fr;
   gap: 0.65em;
   align-items: start;
-  margin-left: -1.2em;
 }
 
 .stage-dot {
@@ -323,15 +325,14 @@
   text-transform: uppercase;
 }
 
-/* HTML 全幅沒有文流 footer，頁碼疊在右下，不改片段本身 */
-.stage-page-number {
-  position: absolute;
-  right: 5%;
-  bottom: 3.2%;
-  z-index: 1;
-  margin: 0;
-  font-size: clamp(8px, 1cqw, 13px);
-  letter-spacing: 0.06em;
-  color: var(--mute);
-  pointer-events: none;
+/* 列索引預設隱藏，由主題樣式表決定是否呈現；它不參與資料欄索引。 */
+.stage-table-row-index {
+  display: none;
+}
+
+.stage-panel th.stage-table-reference,
+.stage-panel td.stage-table-reference {
+  color: var(--accent);
+  text-align: right;
+  white-space: nowrap;
 }

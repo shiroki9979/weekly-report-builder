@@ -13,25 +13,32 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
+import { DECK_THEMES, isDeckTheme, type DeckTheme } from "@/lib/deck"
 
-type WeekPickerProps = {
-  weeks: string[]
+const DECK_THEME_LABELS: Record<DeckTheme, string> = {
+  default: "Default",
+  observatory: "Observatory",
+  ledger: "Ledger",
+}
+
+type DeckPickerProps = {
+  decks: string[]
   value: string
-  onChange: (monday: string) => void
+  onChange: (deckId: string) => void
   disabled?: boolean
   trailing?: ReactNode
 }
 
-export function WeekPicker({
-  weeks,
+export function DeckPicker({
+  decks,
   value,
   onChange,
   disabled,
   trailing,
-}: WeekPickerProps) {
+}: DeckPickerProps) {
   return (
     <div className="space-y-2">
-      <Label htmlFor="week-picker">Week</Label>
+      <Label htmlFor="deck-picker">Deck</Label>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-40 flex-1">
           <Select
@@ -43,13 +50,13 @@ export function WeekPicker({
             }}
             disabled={disabled}
           >
-            <SelectTrigger id="week-picker" className="w-full">
+            <SelectTrigger id="deck-picker" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {weeks.map((monday) => (
-                <SelectItem key={monday} value={monday}>
-                  {monday}
+              {decks.map((deckId) => (
+                <SelectItem key={deckId} value={deckId}>
+                  {deckId}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -70,7 +77,7 @@ export type ToolbarSaveControls = {
 }
 
 export type ToolbarCreateControls = {
-  onCreate: (monday: string) => void
+  onCreate: (deckId: string) => void
   creating: boolean
   error: string | null
   suggestedMonday: string
@@ -83,38 +90,49 @@ export type ToolbarPageNumberControls = {
   disabled?: boolean
 }
 
+export type ToolbarAppearanceControls = {
+  theme: DeckTheme
+  title: string
+  onThemeChange: (theme: DeckTheme) => void
+  onTitleChange: (title: string) => void
+  disabled?: boolean
+}
+
 type WorkshopToolbarProps = {
-  weeks: string[]
-  selectedMonday: string
-  onWeekChange: (monday: string) => void
-  weekSelectDisabled?: boolean
+  decks: string[]
+  selectedDeckId: string
+  onDeckChange: (deckId: string) => void
+  deckSelectDisabled?: boolean
   save: ToolbarSaveControls
   create: ToolbarCreateControls
   pageNumbers?: ToolbarPageNumberControls
+  appearance?: ToolbarAppearanceControls
 }
 
 export function WorkshopToolbar({
-  weeks,
-  selectedMonday,
-  onWeekChange,
-  weekSelectDisabled,
+  decks,
+  selectedDeckId,
+  onDeckChange,
+  deckSelectDisabled,
   save,
   create,
   pageNumbers,
+  appearance,
 }: WorkshopToolbarProps) {
-  if (weeks.length === 0) {
+  if (decks.length === 0) {
     return null
   }
 
   return (
     <div className="space-y-3">
-      <WeekPicker
-        weeks={weeks}
-        value={selectedMonday}
-        onChange={onWeekChange}
-        disabled={weekSelectDisabled}
+      <DeckPicker
+        decks={decks}
+        value={selectedDeckId}
+        onChange={onDeckChange}
+        disabled={deckSelectDisabled}
         trailing={<SaveStatus save={save} />}
       />
+      {appearance ? <DeckAppearanceFields appearance={appearance} /> : null}
       {pageNumbers ? <PageNumbersToggle pageNumbers={pageNumbers} /> : null}
       <NewWeekForm
         suggestedMonday={create.suggestedMonday}
@@ -122,6 +140,44 @@ export function WorkshopToolbar({
         creating={create.creating}
         createError={create.error}
         disabled={create.disabled}
+      />
+    </div>
+  )
+}
+
+function DeckAppearanceFields({
+  appearance,
+}: {
+  appearance: ToolbarAppearanceControls
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="deck-theme">Theme</Label>
+      <Select
+        value={appearance.theme}
+        disabled={appearance.disabled}
+        onValueChange={(theme) => {
+          if (isDeckTheme(theme)) appearance.onThemeChange(theme)
+        }}
+      >
+        <SelectTrigger id="deck-theme" className="w-full">
+          <SelectValue>{DECK_THEME_LABELS[appearance.theme]}</SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {DECK_THEMES.map((theme) => (
+            <SelectItem key={theme} value={theme}>
+              {DECK_THEME_LABELS[theme]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Label htmlFor="deck-title">Deck Title</Label>
+      <Input
+        id="deck-title"
+        value={appearance.title}
+        disabled={appearance.disabled}
+        placeholder="Optional deck title"
+        onChange={(event) => appearance.onTitleChange(event.target.value)}
       />
     </div>
   )
@@ -154,23 +210,23 @@ function PageNumbersToggle({
 }) {
   const disabled = pageNumbers.disabled || !pageNumbers.onChange
 
-  // HTML Page 的片段可能自帶頁碼，不跟隨週層級設定；在此註明，避免作者以為勾選後每頁都會疊頁碼
+  // HTML Page 的片段可能自帶頁尾，不跟隨 Deck 層級設定；在此註明，避免作者以為勾選後每頁都會疊上 Deck Title 與頁碼
   return (
     <div
       className={cn("space-y-1", disabled && "cursor-not-allowed opacity-50")}
     >
       <div className="flex items-center gap-2">
         <Checkbox
-          id="week-show-page-numbers"
+          id="deck-show-page-numbers"
           checked={pageNumbers.show}
           disabled={disabled}
-          aria-describedby="week-show-page-numbers-hint"
+          aria-describedby="deck-show-page-numbers-hint"
           onCheckedChange={(checked) =>
             pageNumbers.onChange?.(checked === true)
           }
         />
         <Label
-          htmlFor="week-show-page-numbers"
+          htmlFor="deck-show-page-numbers"
           className={
             disabled ? "cursor-not-allowed text-muted-foreground" : undefined
           }
@@ -179,10 +235,11 @@ function PageNumbersToggle({
         </Label>
       </div>
       <p
-        id="week-show-page-numbers-hint"
+        id="deck-show-page-numbers-hint"
         className="text-xs text-muted-foreground"
       >
-        HTML pages show a page number only when set on the page.
+        HTML pages show a footer with the Deck Title and page number only when
+        set on the page.
       </p>
     </div>
   )
@@ -190,7 +247,7 @@ function PageNumbersToggle({
 
 type NewWeekFormProps = {
   suggestedMonday: string
-  onCreate: (monday: string) => void
+  onCreate: (deckId: string) => void
   creating: boolean
   createError: string | null
   disabled?: boolean

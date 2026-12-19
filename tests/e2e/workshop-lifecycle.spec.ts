@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { resetE2eWeeks } from "./weeks-reset"
+import { resetE2eDecks } from "./decks-reset"
 
 test.beforeEach(() => {
-  resetE2eWeeks()
+  resetE2eDecks()
 })
 
 async function unlockEditor(page: Page) {
@@ -11,7 +11,7 @@ async function unlockEditor(page: Page) {
 }
 
 async function selectFitTableWeek(page: Page) {
-  await page.getByRole("combobox", { name: "Week" }).click()
+  await page.getByRole("combobox", { name: "Deck" }).click()
   await page.getByRole("option", { name: "2026-08-24" }).click()
   await expect(page.getByRole("heading", { name: "Fit table" })).toBeVisible()
 }
@@ -34,11 +34,11 @@ test("adds a page, saves it, and reloads the same draft", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click()
   await expect(page.getByText("Saved", { exact: true })).toBeVisible()
 
+  // 網址帶著 Deck 與頁碼，重新整理後直接回到剛存的草稿頁
   await page.reload()
-  await selectFitTableWeek(page)
+  await expect(page.getByRole("heading", { name: "Saved draft" })).toBeVisible()
+  await expect(page).toHaveURL(/\?deck=2026-08-24&page=2$/)
   await unlockEditor(page)
-  await page.getByRole("combobox", { name: "Page", exact: true }).click()
-  await page.getByRole("option", { name: "Saved draft" }).click()
   await expect(
     page.getByRole("textbox", { name: "Title", exact: true })
   ).toHaveValue("Saved draft")
@@ -62,4 +62,43 @@ test("blocks copy of a draft page and skips overflow during batch export", async
   await expect(
     page.getByRole("status").filter({ hasText: "Skipped pages" })
   ).toContainText("p03:")
+})
+
+test("navigator uses supported Page Position across hidden and unsupported pages", async ({
+  page,
+  request,
+}) => {
+  const actions = (id: string, hidden = false) => ({
+    id,
+    layout: "next-actions",
+    title: id,
+    hidden,
+    commitments: [
+      { title: "Ship", outcome: "Pilot ready", checkpoint: "Friday" },
+      { title: "Measure", outcome: "Baseline ready", checkpoint: "Monday" },
+    ],
+  })
+  const saved = await request.put("/api/decks/navigation", {
+    data: {
+      pages: [
+        actions("first"),
+        actions("hidden", true),
+        { id: "unsupported", layout: "future-layout", title: "Future" },
+        actions("last"),
+      ],
+    },
+  })
+  expect(saved.ok()).toBe(true)
+  await page.goto("/?deck=navigation&page=4")
+
+  const navigator = page.getByRole("navigation", { name: "Page navigator" })
+  await expect(navigator.getByText("2 / 2", { exact: true })).toBeVisible()
+  await expect(page.getByTestId("stage-frame").getByText("2 / 2")).toBeVisible()
+  await navigator.getByRole("button", { name: "Previous page" }).click()
+  await expect(navigator.getByText(/\d+ \/ \d+/)).toHaveCount(0)
+  await navigator.getByRole("button", { name: "Previous page" }).click()
+  await expect(
+    navigator.getByText("hidden (hidden)", { exact: true })
+  ).toBeVisible()
+  await expect(navigator.getByText(/\d+ \/ \d+/)).toHaveCount(0)
 })

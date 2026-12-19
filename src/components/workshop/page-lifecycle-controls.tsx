@@ -17,29 +17,33 @@ import {
   isAddablePanelKind,
   nextPageId,
   type AddableLayout,
-  type AddableTwoColumnPanelKind,
+  type AddablePanelKind,
   type PageMoveDirection,
 } from "@/lib/page-lifecycle"
-import type { WeekDocument, WeekPage } from "@/lib/week-document"
+import type { Deck, Page } from "@/lib/deck"
 
 type PageLifecycleControlsProps = {
-  week: WeekDocument
+  deck: Deck
   selectedPageId: string
-  onAdd: (page: WeekPage) => void
+  onAdd: (page: Page) => void
   onDelete: (pageId: string) => void
   onMove: (pageId: string, direction: PageMoveDirection) => void
   disabled?: boolean
 }
 
 const LAYOUT_LABELS: Record<AddableLayout, string> = {
+  cover: "Cover",
+  closing: "Closing",
+  "side-by-side": "Side-by-side Comparison",
   "two-column": "Two-column",
-  "weekly-overview": "Weekly Overview",
+  "full-width-panel": "Full-width Panel",
+  overview: "Overview",
   "evidence-decision": "Evidence-backed Decision",
   "next-actions": "Next Actions",
   "trend-target": "Trend & Target",
 }
 
-const PANEL_LABELS: Record<AddableTwoColumnPanelKind, string> = {
+const PANEL_LABELS: Record<AddablePanelKind, string> = {
   table: "Table",
   chart: "Chart",
   flow: "Flow",
@@ -47,7 +51,7 @@ const PANEL_LABELS: Record<AddableTwoColumnPanelKind, string> = {
 }
 
 export function PageLifecycleControls({
-  week,
+  deck,
   selectedPageId,
   onAdd,
   onDelete,
@@ -55,18 +59,18 @@ export function PageLifecycleControls({
   disabled,
 }: PageLifecycleControlsProps) {
   const [layout, setLayout] = useState<AddableLayout>("two-column")
-  const [panelKind, setPanelKind] = useState<AddableTwoColumnPanelKind>("table")
+  const [panelKind, setPanelKind] = useState<AddablePanelKind>("table")
   const [deleteOpen, setDeleteOpen] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const selectedIndex = week.pages.findIndex(
+  const selectedIndex = deck.pages.findIndex(
     (page) => page.id === selectedPageId
   )
-  const selectedPage = week.pages[selectedIndex]
+  const selectedPage = deck.pages[selectedIndex]
   const canMoveUp = selectedIndex > 0
   const canMoveDown =
-    selectedIndex >= 0 && selectedIndex < week.pages.length - 1
-  const canDelete = week.pages.length > 1
+    selectedIndex >= 0 && selectedIndex < deck.pages.length - 1
+  const canDelete = deck.pages.length > 1
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -108,7 +112,7 @@ export function PageLifecycleControls({
             disabled={disabled}
           >
             <SelectTrigger id="add-page-layout" className="min-w-36">
-              <SelectValue />
+              <SelectValue>{LAYOUT_LABELS[layout]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {ADDABLE_LAYOUTS.map((option) => (
@@ -118,7 +122,7 @@ export function PageLifecycleControls({
               ))}
             </SelectContent>
           </Select>
-          {layout === "two-column" ? (
+          {layout === "two-column" || layout === "full-width-panel" ? (
             <Select
               value={panelKind}
               onValueChange={(value) => {
@@ -133,7 +137,7 @@ export function PageLifecycleControls({
                 aria-label="Panel"
                 className="min-w-36"
               >
-                <SelectValue />
+                <SelectValue>{PANEL_LABELS[panelKind]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {ADDABLE_PANEL_KINDS.map((kind) => (
@@ -150,7 +154,7 @@ export function PageLifecycleControls({
             size="sm"
             disabled={disabled}
             onClick={() => {
-              const id = nextPageId(week.pages.map((page) => page.id))
+              const id = nextPageId(deck.pages.map((page) => page.id))
               onAdd(createBlankAddablePage(id, layout, panelKind))
             }}
           >

@@ -4,10 +4,7 @@ import {
   formatMetricValue,
 } from "@/lib/metric-format"
 import type { StagePageContext } from "@/lib/stage-page-context"
-import type {
-  ComparisonMetric,
-  EvidenceDecisionPage,
-} from "@/lib/week-document"
+import type { ComparisonMetric, EvidenceDecisionPage } from "@/lib/deck"
 
 type EvidenceDecisionSlideProps = {
   page: EvidenceDecisionPage
@@ -80,11 +77,7 @@ export function EvidenceDecisionSlide({
   context,
 }: EvidenceDecisionSlideProps) {
   return (
-    <EditorialFrame
-      eyebrow="Evidence-backed Decision"
-      headline={page.title}
-      context={context}
-    >
+    <EditorialFrame page={page} context={context}>
       <p className="editorial-verdict">{page.verdict}</p>
       <div className="editorial-decision">
         <div className="editorial-evidence">
